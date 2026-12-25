@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: mediastream:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#060810">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ASCII Eyes">
+<meta name="description" content="Turn a close-up video or photo into living text art. Runs in your browser. Your file is never uploaded.">
+<title>ASCII Eyes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060810'/%3E%3Cpath d='M6 32 Q32 8 58 32 Q32 56 6 32Z' fill='none' stroke='%23ffdebe' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffdebe'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #060810;
+    --fg: #f4e8dc;
+    --dim: #a39a92;
+    --accent: #ffdebe;
+    --line: rgba(255, 222, 190, .16);
+    --line2: rgba(255, 222, 190, .32);
+    --panel: rgba(12, 15, 26, .94);
+    --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none; touch-action: manipulation;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+  #view { display: block; }
+  #vid { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; z-index: -1; }
+
+  /* start screen */
+  #start {
+    position: fixed; inset: 0; z-index: 5; overflow: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background: radial-gradient(ellipse at 50% 38%, #10162a 0%, #060810 68%);
+  }
+  #start pre {
+    margin: 0 0 22px; font: 700 clamp(8.5px, 2.55vw, 15px)/1.12 var(--mono); color: var(--accent);
+    text-shadow: 0 0 18px rgba(255, 180, 130, .28); transform-origin: 50% 50%;
+    animation: blink 6s infinite;
+  }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
+  @media (prefers-reduced-motion: reduce) { #start pre { animation: none; } }
+  #start h1 { margin: 0 0 10px; font: 700 clamp(30px, 8vw, 46px)/1 var(--mono); letter-spacing: .16em; padding-left: .16em; }
+  .lead { margin: 0 0 26px; color: var(--dim); font-size: clamp(15px, 4vw, 17px); max-width: 30ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    border-radius: 999px; padding: 14px 24px; font-weight: 650; font-size: 16px; border: 1px solid var(--line2);
+    background: transparent; display: inline-flex; align-items: center; gap: 9px; min-height: 50px;
+  }
+  .btn svg { width: 20px; height: 20px; }
+  .btn.primary { background: var(--accent); color: #1b130c; border-color: var(--accent); }
+  .btn.primary:hover { background: #ffe9d4; }
+  .btn:not(.primary):hover { background: rgba(255, 222, 190, .08); }
+  .fine { margin: 22px 0 0; color: var(--dim); font-size: 13.5px; max-width: 36ch; }
+  .foot { margin-top: 28px; font-size: 12.5px; color: #6f6862; }
+  .foot a { color: #8d857e; }
+
+  /* overlays */
+  #drop {
+    position: fixed; inset: 12px; z-index: 40; pointer-events: none; border-radius: 22px;
+    border: 2px dashed var(--accent); background: rgba(6, 8, 16, .84);
+    display: flex; align-items: center; justify-content: center;
+    font: 700 clamp(22px, 6vw, 32px) var(--mono); color: var(--accent); letter-spacing: .06em;
+  }
+  #busy {
+    position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 16, .72); font: 600 16px var(--mono); color: var(--accent);
+  }
+  #busy span::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  #toast {
+    position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); z-index: 50;
+    transform: translate(-50%, -10px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    width: max-content; max-width: min(92vw, 470px); padding: 12px 16px; border-radius: 12px; text-align: center;
+    background: rgba(18, 21, 34, .97); border: 1px solid var(--line2); color: var(--fg); font-size: 14.5px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* control bar */
+  #bar {
+    position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20;
+    transform: translateX(-50%); display: flex; gap: 2px; padding: 6px; max-width: calc(100vw - 12px);
+    background: rgba(10, 12, 22, .80); border: 1px solid var(--line); border-radius: 18px;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    transition: opacity .35s, transform .35s;
+  }
+  #bar button {
+    appearance: none; border: 0; background: transparent; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 7px 8px; min-width: 54px; font-size: 11px; line-height: 1.1; white-space: nowrap;
+  }
+  #bar button:hover, #bar button[aria-expanded="true"] { background: rgba(255, 222, 190, .10); }
+  #bar svg { width: 21px; height: 21px; }
+  #bar button.rec { color: #ff6b6b; }
+  #bar button.rec svg { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  body.idle #bar { opacity: 0; transform: translate(-50%, 14px); pointer-events: none; }
+  body.idle { cursor: none; }
+  @media (max-width: 430px) {
+    #bar { gap: 0; padding: 5px 3px; width: calc(100vw - 12px); }
+    #bar button { min-width: 0; padding: 7px 1px; font-size: 10px; flex: 1 1 0; }
+    #bar button span { white-space: normal; text-align: center; overflow-wrap: anywhere; }
+    #bar svg { width: 20px; height: 20px; }
+  }
+
+  /* settings panel */
+  #panel {
+    position: fixed; z-index: 25; right: max(12px, env(safe-area-inset-right));
+    bottom: calc(84px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 24px));
+    max-height: calc(100% - 110px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 16px;
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+  }
+  /* on phones keep the panel low, so the picture above it stays visible while you drag a slider */
+  @media (max-width: 430px) { #panel { left: 12px; right: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); max-height: 42%; } }
+  #panel h2 { margin: 0 0 6px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  #panel h2 button { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 2px 6px; color: var(--dim); }
+  .row { display: block; padding: 9px 0 4px; }
+  .row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+  .row small { color: var(--dim); font-size: 12px; }
+  .row output { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 13px; }
+  input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: var(--accent); height: 22px; }
+  select {
+    width: 100%; margin-top: 7px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line2);
+    background: #0d1120; color: var(--fg);
+  }
+  .seg { display: flex; margin-top: 7px; border: 1px solid var(--line2); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; padding: 9px; background: transparent; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #1b130c; font-weight: 650; }
+  .check { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 4px; font-size: 14px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .panel-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .panel-actions button {
+    flex: 1; padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; font-size: 14px;
+  }
+  .panel-actions button:hover { background: rgba(255, 222, 190, .08); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view" aria-label="Your picture as text art"></canvas></div>
+<video id="vid" playsinline muted preload="auto"></video>
+<input id="file" type="file" accept="video/*,image/*" hidden>
+
+<main id="start">
+<pre aria-hidden="true">           .-~~~~~~~~~~~~~-.
+       .-~'     .-"""-.     '~-.
+    .-'       .' .---. '.       '-.
+  &lt;          |  ( (@) )  |          &gt;
+    '-.       '. '---' .'       .-'
+       '~-.     '-...-'     .-~'
+           '-~~~~~~~~~~~~~-'</pre>
+  <h1>ASCII EYES</h1>
+  <p class="lead">Turn a close-up video or photo into living text art.</p>
+  <div class="actions">
+    <button class="btn primary" id="s-open" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+      Choose video or photo</button>
+    <button class="btn" id="s-cam" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Use camera</button>
+  </div>
+  <p class="fine">or drop a file anywhere. Runs in your browser. Your file is never uploaded or saved.</p>
+  <p class="foot">Free and open source · <a href="https://github.com/Md-Farmanul-Haque/eyes_animation_101" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+</main>
+
+<nav id="bar" aria-label="Controls" hidden>
+  <button id="b-open" type="button" aria-label="Open a video or photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Open</span></button>
+  <button id="b-cam" type="button" aria-label="Use camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Camera</span></button>
+  <button id="b-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span>Pause</span></button>
+  <button id="b-replay" type="button" aria-label="Replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg><span>Replay</span></button>
+  <button id="b-rec" type="button" aria-label="Record a video"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></svg><span>Record</span></button>
+  <button id="b-set" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></button>
+  <button id="b-full" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
+</nav>
+
+<section id="panel" aria-label="Settings" hidden>
+  <h2>Settings <button id="p-close" type="button" aria-label="Close settings">×</button></h2>
+  <label class="row"><span class="top"><span>Detail</span><output id="o-cols"></output></span>
+    <input id="i-cols" type="range" min="50" max="280" step="1"></label>
+  <label class="row"><span class="top"><span>Gamma <small>lower is brighter</small></span><output id="o-gamma"></output></span>
+    <input id="i-gamma" type="range" min="0.4" max="1.6" step="0.01"></label>
+  <label class="row"><span class="top"><span>Saturation</span><output id="o-sat"></output></span>
+    <input id="i-sat" type="range" min="0" max="2.6" step="0.05"></label>
+  <label class="row"><span class="top"><span>Contrast</span><output id="o-contrast"></output></span>
+    <input id="i-contrast" type="range" min="0.6" max="1.8" step="0.05"></label>
+  <label class="row"><span class="top"><span>Draw-in speed <small>0 = off</small></span><output id="o-drawin"></output></span>
+    <input id="i-drawin" type="range" min="0" max="8" step="0.5"></label>
+  <label class="row"><span class="top"><span>Frame</span></span>
+    <select id="i-frame">
+      <option value="fit">Fit screen</option>
+      <option value="reel">Reel 9:16 (1080×1920)</option>
+      <option value="landscape">Landscape 16:9 (1920×1080)</option>
+      <option value="square">Square (1080×1080)</option>
+    </select></label>
+  <div class="row"><span class="top"><span>Colour</span></span>
+    <div class="seg" role="group" aria-label="Colour or mono">
+      <button id="i-colour" type="button" aria-pressed="true">Colour</button>
+      <button id="i-mono" type="button" aria-pressed="false">Mono</button>
+    </div></div>
+  <label class="check"><span>Fill frame <small>crops to fill</small></span><input id="i-fill" type="checkbox"></label>
+  <div class="panel-actions">
+    <button id="p-png" type="button">Save picture</button>
+    <button id="p-reset" type="button">Reset settings</button>
+  </div>
+</section>
+
+<div id="drop" hidden>Drop it here</div>
+<div id="busy" hidden><span>Getting ready</span></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="position:fixed;bottom:16px;left:0;right:0;text-align:center;color:#ffdebe">ASCII Eyes needs JavaScript turned on.</p></noscript>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------------- The look (same numbers as ascii_eyes.py) ---------------- */
+const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+const FONT_STACK = '"SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace';
+const BG = "#060810";
+const TINT = [255, 222, 190];
+const LINE_H = 1.12, FIT = 0.96;
+const SAMPLES = 10, THUMB_W = 192, BAR_LEVEL = 14, MIN_KEEP = 0.2;
+const FADE_SKIP = 0.4, P_LO = 0.02, P_HI = 0.995, MIN_RANGE = 12;
+const KEY_MAX = 0.92, FRONT = 0.06;
+// The draw-in uses the first non-black frame that has finished fading in:
+// bright enough (>= 0.9 x median) or no longer getting brighter (< 1% per frame). Max wait 1.5 s.
+const SETTLE = 0.9, RISING = 1.01, MAX_WAIT = 1.5;
+const FPS = 30, DPR_MAX = 2.5, HIDE_MS = 3000, PHOTO_HOLD = 3, CAM_BLACK = 8;
+const PRESETS = { fit: null, reel: [1080, 1920], landscape: [1920, 1080], square: [1080, 1080] };
+const MIMES = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+const SMALL_SCREEN = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999) < 700;
+const DEFAULTS = Object.freeze({ cols: SMALL_SCREEN ? 110 : 160, gamma: 0.78, sat: 1.45, contrast: 1, drawin: 3.5, frame: "fit", mono: false, fill: false });
+const STORE_KEY = "ascii-eyes-settings-v1";
+
+const MSG = {
+  cantPlay: "This browser can't play that video. Try an MP4 (H.264). iPhone videos (HEVC .mov) may not play in Chrome on Windows: on the iPhone choose Settings > Camera > Formats > Most Compatible, or open this page in Safari.",
+  cantPhoto: "That photo won't open here. Try a JPG or PNG.",
+  notMedia: "That file isn't a video or photo. Try an MP4, MOV, WebM, JPG or PNG.",
+  camBlocked: "The camera is blocked. Allow camera access for this page in your browser settings, then tap Camera again.",
+  camNone: "No camera was found on this device.",
+  camBusy: "The camera is busy in another app. Close that app and try again.",
+  camHttps: "The camera only works on a secure (https) page. Open the GitHub Pages link instead.",
+  camFail: "The camera couldn't start.",
+  noRec: "Recording isn't supported in this browser. Use your phone's screen recorder instead. The controls hide by themselves after 3 seconds.",
+  noFull: "Full screen isn't available here. The controls hide by themselves after 3 seconds, so the picture stays clean.",
+  tapPlay: "Tap Play to start.",
+  wait: "One moment, it's still getting ready.",
+  openFirst: "Open a video or photo first."
+};
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), view = $("view"), video = $("vid"), fileIn = $("file");
+const startEl = $("start"), dropEl = $("drop"), toastEl = $("toast"), busyEl = $("busy"), bar = $("bar"), panel = $("panel");
+const vctx = view.getContext("2d", { alpha: false });
+const mid = document.createElement("canvas"), mctx = mid.getContext("2d");
+const small = document.createElement("canvas"), sctx = small.getContext("2d", { willReadFrequently: true });
+const colc = document.createElement("canvas"), cctx = colc.getContext("2d");
+const txt = document.createElement("canvas"), tctx = txt.getContext("2d");
+const thumb = document.createElement("canvas"), thctx = thumb.getContext("2d", { willReadFrequently: true });
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const even = (v) => Math.max(2, Math.floor(v / 2) * 2);
+const fontAt = (px) => "bold " + px + "px " + FONT_STACK;
+const now = () => performance.now();
+
+/* ---------------- Ramp sorted by real ink in this font ---------------- */
+const { RAMP_SORTED, CHAR_K } = (() => {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.font = fontAt(48); x.textBaseline = "middle"; x.textAlign = "center"; x.fillStyle = "#fff";
+  const chars = RAMP.split("");
+  const ink = chars.map((ch) => {
+    x.clearRect(0, 0, 64, 64); x.fillText(ch, 32, 32);
+    const d = x.getImageData(0, 0, 64, 64).data; let s = 0;
+    for (let i = 3; i < d.length; i += 4) s += d[i];
+    return s;
+  });
+  const order = chars.map((_, i) => i).slice(1).sort((a, b) => ink[a] - ink[b]);
+  x.font = fontAt(100);
+  const k = x.measureText("M".repeat(20)).width / 2000;
+  return { RAMP_SORTED: chars[0] + order.map((i) => chars[i]).join(""), CHAR_K: k > 0.2 && k < 1.2 ? k : 0.6 };
+})();
+const NCH = RAMP_SORTED.length, N1 = NCH - 1;
+const RCODES = new Uint16Array(NCH);
+for (let i = 0; i < NCH; i++) RCODES[i] = RAMP_SORTED.charCodeAt(i);
+const FLICK0 = Math.floor(NCH / 3), FLICKN = NCH - FLICK0;
+
+/* ---------------- Settings (only thing ever stored) ---------------- */
+let set = loadSettings();
+function loadSettings() {
+  const s = { ...DEFAULTS };
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      for (const k of Object.keys(DEFAULTS)) if (o && typeof o[k] === typeof DEFAULTS[k]) s[k] = o[k];
+    }
+  } catch (e) { /* storage blocked: use defaults */ }
+  s.cols = clamp(Math.round(+s.cols || DEFAULTS.cols), 50, 280);
+  s.gamma = clamp(+s.gamma || DEFAULTS.gamma, 0.4, 1.6);
+  s.sat = clamp(isFinite(+s.sat) ? +s.sat : DEFAULTS.sat, 0, 2.6);
+  s.contrast = clamp(+s.contrast || 1, 0.6, 1.8);
+  s.drawin = clamp(isFinite(+s.drawin) ? +s.drawin : DEFAULTS.drawin, 0, 8);
+  if (!(s.frame in PRESETS)) s.frame = "fit";
+  return s;
+}
+let saveT = 0;
+function saveSettings() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(set)); } catch (e) { /* ignore */ } }, 250);
+}
+
+/* ---------------- State ---------------- */
+const S = {
+  token: 0, kind: null, src: null, url: null, stream: null, mirror: false,
+  srcW: 0, srcH: 0, crop: null, lo: 0, hi: 255, black: 4, settle: 0, needRange: false,
+  preT: -1, preMean: 0,
+  phase: "idle", paused: false, dirty: true,
+  drawStart: 0, pausedAt: 0, progress: 1, frozen: null, needRefreeze: false,
+  camStart: 0, prerollT0: 0, lastT: -1, lastDraw: 0, lastPx: null,
+  rec: null,
+  stats: { last: 0, ema: 0, n: 0, max: 0, recent: [] }
+};
+const L = { W: 0, H: 0, cols: 0, rows: 0, n: 0, fs: 0, font: "", cw: 0, lh: 0, tw: 0, th: 0, ox: 0, oy: 0, reg: null };
+let shade = null, idxArr = null, codes = null, keys = null, edges = null, colorImg = null;
+const LUT = new Float32Array(256);
+
+function buildLUT() {
+  const lo = S.lo, span = Math.max(1, S.hi - S.lo), c = set.contrast, g = set.gamma;
+  for (let i = 0; i < 256; i++) {
+    let v = clamp((i - lo) / span, 0, 1);
+    v = clamp(0.5 + (v - 0.5) * c, 0, 1);
+    LUT[i] = Math.pow(v, g);
+  }
+}
+
+/* ---------------- Analysis: bar crop + one contrast range ---------------- */
+function toGrey(d) {
+  const g = new Uint8Array(d.length >> 2);
+  for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2] + 0.5) | 0;
+  return g;
+}
+function thumbOf(src, w, h) {
+  const tw = THUMB_W, th = Math.max(2, Math.round(THUMB_W * h / w));
+  if (thumb.width !== tw) thumb.width = tw;
+  if (thumb.height !== th) thumb.height = th;
+  thctx.imageSmoothingEnabled = true; thctx.imageSmoothingQuality = "high";
+  thctx.drawImage(src, 0, 0, tw, th);
+  const data = toGrey(thctx.getImageData(0, 0, tw, th).data);
+  let s = 0; for (let i = 0; i < data.length; i++) s += data[i];
+  return { data, tw, th, mean: s / data.length };
+}
+function analyse(list, tw, th, W, H, allowCrop) {
+  const rowMax = new Float32Array(th), colMax = new Float32Array(tw), cs = new Float32Array(tw);
+  for (const g of list) {
+    cs.fill(0);
+    for (let y = 0; y < th; y++) {
+      let s = 0; const o = y * tw;
+      for (let x = 0; x < tw; x++) { const v = g[o + x]; s += v; cs[x] += v; }
+      if (s / tw > rowMax[y]) rowMax[y] = s / tw;
+    }
+    for (let x = 0; x < tw; x++) if (cs[x] / th > colMax[x]) colMax[x] = cs[x] / th;
+  }
+  const span = (arr) => {
+    let a = -1, b = -1;
+    for (let i = 0; i < arr.length; i++) if (arr[i] > BAR_LEVEL) { if (a < 0) a = i; b = i; }
+    if (a < 0 || (b - a + 1) / arr.length < MIN_KEEP) return [0, arr.length - 1];
+    return [a, b];
+  };
+  const [r0, r1] = allowCrop ? span(rowMax) : [0, th - 1];
+  const [c0, c1] = allowCrop ? span(colMax) : [0, tw - 1];
+  // The first and last kept rows are often part bar, part picture. Cut them in proportion,
+  // so no thin black line is left at the edge (it would sketch in early as a stray line).
+  const part = (arr, i, j) => clamp(arr[i] / Math.max(arr[j], 1e-6), 0, 1);
+  let y0 = r0, y1 = r1 + 1, x0 = c0, x1 = c1 + 1;
+  if (r0 > 0 && r1 > r0) y0 = r0 + 1 - part(rowMax, r0, r0 + 1);
+  if (r1 < th - 1 && r1 > r0) y1 = r1 + part(rowMax, r1, r1 - 1);
+  if (c0 > 0 && c1 > c0) x0 = c0 + 1 - part(colMax, c0, c0 + 1);
+  if (c1 < tw - 1 && c1 > c0) x1 = c1 + part(colMax, c1, c1 - 1);
+  const x = Math.round(x0 * W / tw), y = Math.round(y0 * H / th);
+  const crop = { x, y, w: Math.max(1, Math.min(W, Math.round(x1 * W / tw)) - x), h: Math.max(1, Math.min(H, Math.round(y1 * H / th)) - y) };
+  // statistics use only rows/columns that are fully picture
+  const sr0 = Math.ceil(y0 - 1e-9), sr1 = Math.max(sr0, Math.floor(y1 + 1e-9) - 1);
+  const sc0 = Math.ceil(x0 - 1e-9), sc1 = Math.max(sc0, Math.floor(x1 + 1e-9) - 1);
+  const means = list.map((g) => {
+    let s = 0, n = 0;
+    for (let yy = sr0; yy <= sr1; yy++) { const o = yy * tw; for (let xx = sc0; xx <= sc1; xx++) { s += g[o + xx]; n++; } }
+    return s / n;
+  });
+  const sorted = means.slice().sort((a, b) => a - b), m = sorted.length >> 1;
+  const med = sorted.length % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
+  const hist = new Float64Array(256); let total = 0;
+  list.forEach((g, i) => {
+    if (means[i] < FADE_SKIP * med) return;
+    for (let yy = sr0; yy <= sr1; yy++) { const o = yy * tw; for (let xx = sc0; xx <= sc1; xx++) hist[g[o + xx]]++; }
+    total += (sr1 - sr0 + 1) * (sc1 - sc0 + 1);
+  });
+  const pct = (q) => { const t = q * total; let c = 0; for (let v = 0; v < 256; v++) { c += hist[v]; if (c >= t) return v; } return 255; };
+  let lo = 0, hi = 255;
+  if (total > 0) { lo = pct(P_LO); hi = pct(P_HI); }
+  if (hi - lo < MIN_RANGE) { lo = 0; hi = 255; }
+  return { crop, lo, hi, black: Math.max(4, FADE_SKIP * med), settle: SETTLE * med };
+}
+
+/* ---------------- Layout ---------------- */
+function fitCanvas(c, w, h) {
+  const changed = c.width !== w || c.height !== h;
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  return changed;
+}
+function paintBG() { vctx.fillStyle = BG; vctx.fillRect(0, 0, view.width, view.height); }
+
+function layout() {
+  const sw = Math.max(1, stage.clientWidth), sh = Math.max(1, stage.clientHeight);
+  const preset = PRESETS[set.frame];
+  let W, H;
+  if (preset) { W = preset[0]; H = preset[1]; }
+  else { const dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX); W = even(sw * dpr); H = even(sh * dpr); }
+  if (S.rec) { W = view.width; H = view.height; } // never change size while recording
+  const resized = fitCanvas(view, W, H);
+  const k = Math.min(sw / W, sh / H);
+  view.style.width = Math.floor(W * k) + "px";
+  view.style.height = Math.floor(H * k) + "px";
+  L.W = W; L.H = H;
+  if (!S.kind || !S.crop) { paintBG(); return; }
+
+  const r = { x: S.crop.x, y: S.crop.y, w: S.crop.w, h: S.crop.h };
+  if (set.fill) { // centre-crop the picture to the output's shape
+    const a = W / H;
+    if (r.w / r.h > a) { const nw = r.h * a; r.x += (r.w - nw) / 2; r.w = nw; }
+    else { const nh = r.w / a; r.y += (r.h - nh) / 2; r.h = nh; }
+  }
+  const cols = set.cols;
+  const rows = Math.max(1, Math.round(cols * (r.h / r.w) * (CHAR_K / LINE_H)));
+  let fs = Math.min(FIT * W / (cols * CHAR_K), FIT * H / (rows * LINE_H));
+  tctx.font = fontAt(fs.toFixed(2));
+  let cw = tctx.measureText("M".repeat(20)).width / 20;
+  if (cols * cw > FIT * W) {
+    fs *= (FIT * W) / (cols * cw);
+    tctx.font = fontAt(fs.toFixed(2));
+    cw = tctx.measureText("M".repeat(20)).width / 20;
+  }
+  const changed = cols !== L.cols || rows !== L.rows;
+  L.cols = cols; L.rows = rows; L.n = cols * rows; L.reg = r;
+  L.fs = fs; L.font = fontAt(fs.toFixed(2)); L.cw = cw; L.lh = fs * LINE_H;
+  L.tw = Math.ceil(cols * cw); L.th = Math.ceil(rows * L.lh);
+  L.ox = Math.round((W - L.tw) / 2); L.oy = Math.round((H - L.th) / 2);
+  fitCanvas(mid, cols * 3, rows * 3);
+  fitCanvas(small, cols, rows);
+  fitCanvas(colc, cols, rows);
+  fitCanvas(txt, L.tw, L.th);
+  if (changed || !shade) {
+    const n = L.n;
+    shade = new Float32Array(n); idxArr = new Uint8Array(n); codes = new Uint16Array(n);
+    keys = new Float32Array(n); edges = new Float32Array(n);
+    colorImg = cctx.createImageData(cols, rows);
+    if (S.phase === "drawin") S.needRefreeze = true;
+  }
+  S.dirty = true; S.lastT = -1;
+  if (resized) paintBG(); // (a same-size re-layout keeps the current picture: no black flash)
+}
+
+/* ---------------- Per-frame pipeline ---------------- */
+function grab() {
+  const r = L.reg, mw = L.cols * 3, mh = L.rows * 3;
+  mctx.imageSmoothingEnabled = true; mctx.imageSmoothingQuality = "high";
+  if (S.mirror) mctx.setTransform(-1, 0, 0, 1, mw, 0); else mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.drawImage(S.src, r.x, r.y, r.w, r.h, 0, 0, mw, mh); // step 1: source crop -> 3x grid
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = "high";
+  sctx.drawImage(mid, 0, 0, mw, mh, 0, 0, L.cols, L.rows); // step 2: 3x grid -> grid
+  return sctx.getImageData(0, 0, L.cols, L.rows).data;     // read pixels once
+}
+
+// shade, character and colour for every cell. Returns the mean grey (0-255).
+function cells(px) {
+  const n = L.n, out = colorImg.data, sat = set.sat, mono = set.mono;
+  let sum = 0;
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const r = px[p], g = px[p + 1], b = px[p + 2];
+    const y = (0.299 * r + 0.587 * g + 0.114 * b + 0.5) | 0;
+    sum += y;
+    const s = LUT[y];
+    shade[i] = s;
+    idxArr[i] = (s * N1 + 0.5) | 0;
+    const V = 70 + 185 * s;
+    if (mono) {
+      out[p] = TINT[0] * V / 255; out[p + 1] = TINT[1] * V / 255; out[p + 2] = TINT[2] * V / 255;
+    } else {
+      const M = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      const m = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      if (M <= 0 || M === m) { out[p] = out[p + 1] = out[p + 2] = V; }
+      else {
+        const k = Math.min(sat, M / (M - m)), f = V / M; // saturation x sat (capped at full), value = V
+        out[p] = (M - (M - r) * k) * f; out[p + 1] = (M - (M - g) * k) * f; out[p + 2] = (M - (M - b) * k) * f;
+      }
+    }
+    out[p + 3] = 255;
+  }
+  return sum / n;
+}
+
+// Draw-in order: edges first, then bright cells, plus a little randomness.
+function computeKeys() {
+  const cols = L.cols, rows = L.rows, n = L.n, s = shade;
+  let maxE = 0;
+  for (let y = 0; y < rows; y++) {
+    const ym = (y > 0 ? y - 1 : 0) * cols, y0 = y * cols, yp = (y < rows - 1 ? y + 1 : y) * cols;
+    for (let x = 0; x < cols; x++) {
+      const xm = x > 0 ? x - 1 : 0, xp = x < cols - 1 ? x + 1 : x;
+      const gx = (s[ym + xp] + 2 * s[y0 + xp] + s[yp + xp]) - (s[ym + xm] + 2 * s[y0 + xm] + s[yp + xm]);
+      const gy = (s[yp + xm] + 2 * s[yp + x] + s[yp + xp]) - (s[ym + xm] + 2 * s[ym + x] + s[ym + xp]);
+      const e = Math.sqrt(gx * gx + gy * gy);
+      edges[y0 + x] = e; if (e > maxE) maxE = e;
+    }
+  }
+  let kmin = Infinity, kmax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const e = maxE > 0 ? edges[i] / maxE : 0; edges[i] = e;
+    const k = 0.45 * (1 - e) + 0.35 * (1 - s[i]) + 0.20 * Math.random();
+    keys[i] = k; if (k < kmin) kmin = k; if (k > kmax) kmax = k;
+  }
+  const span = kmax - kmin;
+  for (let i = 0; i < n; i++) keys[i] = span > 1e-9 ? (keys[i] - kmin) / span * KEY_MAX : 0;
+}
+
+// progress = null -> everything shown. Otherwise the draw-in front.
+function drawText(progress) {
+  const n = L.n, cols = L.cols, rows = L.rows;
+  if (progress === null) { for (let i = 0; i < n; i++) codes[i] = RCODES[idxArr[i]]; }
+  else {
+    const edge = progress + FRONT;
+    for (let i = 0; i < n; i++) {
+      const k = keys[i];
+      codes[i] = k < progress ? RCODES[idxArr[i]] : k < edge ? RCODES[FLICK0 + ((Math.random() * FLICKN) | 0)] : 32;
+    }
+  }
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.globalCompositeOperation = "source-over";
+  tctx.clearRect(0, 0, txt.width, txt.height);
+  tctx.font = L.font; tctx.fillStyle = "#fff"; tctx.textBaseline = "middle"; tctx.textAlign = "left";
+  if ("fontKerning" in tctx) tctx.fontKerning = "none";
+  for (let r = 0; r < rows; r++) { // one fillText per row, never per character
+    tctx.fillText(String.fromCharCode.apply(null, codes.subarray(r * cols, r * cols + cols)), 0, (r + 0.5) * L.lh);
+  }
+  cctx.putImageData(colorImg, 0, 0);
+  tctx.globalCompositeOperation = "source-in"; // tint every glyph in one step
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(colc, 0, 0, cols, rows, 0, 0, cols * L.cw, rows * L.lh);
+  tctx.globalCompositeOperation = "source-over";
+  vctx.fillStyle = BG; vctx.fillRect(0, 0, L.W, L.H);
+  vctx.drawImage(txt, L.ox, L.oy);
+}
+
+function stat(t0) {
+  const ms = now() - t0, s = S.stats;
+  s.last = ms; s.n++; s.ema = s.n === 1 ? ms : s.ema * 0.9 + ms * 0.1;
+  if (ms > s.max) s.max = ms;
+  s.recent.push(ms); if (s.recent.length > 300) s.recent.shift();
+}
+
+/* ---------------- Phases: preroll -> drawin -> play ---------------- */
+function syncCamSize() {
+  const v = S.src;
+  if (v.videoWidth && (v.videoWidth !== S.srcW || v.videoHeight !== S.srcH)) {
+    S.srcW = v.videoWidth; S.srcH = v.videoHeight;
+    S.crop = { x: 0, y: 0, w: S.srcW, h: S.srcH };
+    layout();
+  }
+}
+
+function preroll() {
+  if (S.paused) return;
+  const v = S.src, t0 = now();
+  if (S.kind === "camera") {
+    if (v.readyState < 2 || !v.videoWidth) return paintBG();
+    syncCamSize();
+    if (t0 - S.camStart < 500) return paintBG();
+    if (S.needRange) {
+      const g = thumbOf(v, S.srcW, S.srcH);
+      if (g.mean <= CAM_BLACK) return paintBG();
+      const a = analyse([g.data], g.tw, g.th, S.srcW, S.srcH, false);
+      S.lo = a.lo; S.hi = a.hi; S.needRange = false; buildLUT();
+    }
+    const px = grab(), m = cells(px);
+    const ok = m > CAM_BLACK && (m <= S.preMean * RISING || t0 - S.camStart > MAX_WAIT * 1000);
+    S.preMean = m;
+    if (!ok) return paintBG();
+    return beginDrawin(px, t0);
+  }
+  if (S.kind === "image") { const px = grab(); cells(px); return beginDrawin(px, t0); }
+  if (v.readyState < 2) return;
+  const t = v.currentTime, stuck = v.ended || t - S.prerollT0 > MAX_WAIT;
+  if (t === S.preT && !stuck) return; // no new frame yet
+  S.preT = t;
+  const px = grab(), m = cells(px);
+  const settled = m >= S.black && (m >= S.settle || m <= S.preMean * RISING);
+  S.preMean = m;
+  if (settled || stuck) return beginDrawin(px, t0);
+  paintBG();
+}
+
+function beginDrawin(px, t0) {
+  if (S.kind === "video") S.src.pause(); // hold this frame while it sketches in
+  S.frozen = new Uint8ClampedArray(px);
+  computeKeys();
+  S.drawStart = now(); S.pausedAt = 0; S.progress = 0; S.dirty = false; S.needRefreeze = false;
+  if (S.rec && !S.rec.started) startRecorder();
+  if (set.drawin > 0) { S.phase = "drawin"; drawText(0); }
+  else { S.progress = 1; drawText(null); startPlay(); }
+  stat(t0);
+}
+
+function drawinFrame() {
+  const t0 = now();
+  if (S.needRefreeze) {
+    const px = grab(); S.frozen = new Uint8ClampedArray(px); cells(px); computeKeys();
+    S.needRefreeze = false; S.dirty = false;
+  } else if (S.dirty) { cells(S.frozen); S.dirty = false; }
+  const D = set.drawin * 1000;
+  const el = (S.paused ? S.pausedAt : t0) - S.drawStart;
+  const x = D > 0 ? clamp(el / D, 0, 1) : 1;
+  const p = x * x * (3 - 2 * x); // smoothstep
+  S.progress = p;
+  if (x >= 1) { drawText(null); startPlay(); }
+  else drawText(p);
+  stat(t0);
+}
+
+function startPlay() {
+  S.phase = "play"; S.dirty = true; S.lastT = -1;
+  if (S.kind === "video") {
+    const v = S.src;
+    v.loop = !(S.rec && S.rec.auto);
+    if (!S.paused) v.play().catch(playBlocked);
+  }
+  if (S.kind === "image" && S.rec && S.rec.auto) S.rec.stopAt = now() + PHOTO_HOLD * 1000;
+}
+
+function playFrame() {
+  const t0 = now();
+  if (S.kind === "image") {
+    if (S.rec && S.rec.stopAt && t0 >= S.rec.stopAt) stopRecording();
+    if (!S.dirty && !S.rec) return;
+    if (S.dirty) { cells(grab()); S.dirty = false; }
+    drawText(null); return stat(t0);
+  }
+  if (S.kind === "camera") {
+    if (S.paused) {
+      if (!S.dirty || !S.lastPx) { if (S.rec) drawText(null); return; }
+      cells(S.lastPx); S.dirty = false; drawText(null); return stat(t0);
+    }
+    syncCamSize();
+    const px = grab(); S.lastPx = px; cells(px); S.dirty = false; drawText(null); return stat(t0);
+  }
+  const v = S.src;
+  if (v.readyState < 2) return;
+  const t = v.currentTime;
+  if (t === S.lastT && !S.dirty) return;
+  S.lastT = t; S.dirty = false;
+  cells(grab()); drawText(null); stat(t0);
+}
+
+function tick(ts) {
+  requestAnimationFrame(tick);
+  if (!S.kind || S.phase === "idle" || S.phase === "busy") return;
+  if (ts - S.lastDraw < 1000 / FPS - 3) return; // about 30 fps
+  S.lastDraw = ts;
+  if (S.phase === "preroll") preroll();
+  else if (S.phase === "drawin") drawinFrame();
+  else playFrame();
+}
+
+/* ---------------- Loading ---------------- */
+function cleanup() {
+  S.token++;
+  if (S.rec) stopRecording(true);
+  if (S.stream) { S.stream.getTracks().forEach((t) => t.stop()); S.stream = null; }
+  try { video.pause(); } catch (e) { /* ignore */ }
+  video.removeAttribute("src"); video.srcObject = null;
+  try { video.load(); } catch (e) { /* ignore */ }
+  if (S.url) { URL.revokeObjectURL(S.url); S.url = null; }
+  S.kind = null; S.src = null; S.phase = "idle"; S.paused = false; S.crop = null;
+  S.frozen = null; S.lastPx = null; S.mirror = false; S.needRange = false;
+  updatePauseBtn();
+}
+
+function busy(on) { busyEl.hidden = !on; }
+function showStart() { startEl.hidden = false; bar.hidden = true; closePanel(); document.body.classList.remove("idle"); }
+function hideStart() { startEl.hidden = true; bar.hidden = false; poke(); }
+
+function waitEvent(el, ok, ms) {
+  return new Promise((res, rej) => {
+    let done = false;
+    const fin = (good) => {
+      if (done) return; done = true; clearTimeout(to);
+      el.removeEventListener(ok, onOk); el.removeEventListener("error", onErr);
+      good ? res() : rej(new Error(ok + " failed"));
+    };
+    const onOk = () => fin(true), onErr = () => fin(false);
+    const to = setTimeout(() => fin(false), ms);
+    el.addEventListener(ok, onOk); el.addEventListener("error", onErr);
+  });
+}
+async function whenReady(v) {
+  if (v.error) throw new Error("media error");
+  if (v.readyState < 1) await waitEvent(v, "loadedmetadata", 15000);
+  if (!v.videoWidth || !v.videoHeight) throw new Error("no video track");
+  if (v.readyState < 2) {
+    const p = waitEvent(v, "loadeddata", 15000);
+    try { await v.play(); v.pause(); } catch (e) { /* some browsers only load data after play() */ }
+    if (v.readyState < 2) await p; else p.catch(() => {});
+  }
+}
+async function seek(v, t) {
+  await new Promise((res) => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(to); v.removeEventListener("seeked", fin); res(); };
+    const to = setTimeout(fin, 5000);
+    v.addEventListener("seeked", fin);
+    try { v.currentTime = t; } catch (e) { fin(); }
+  });
+  await new Promise((r) => setTimeout(r, 0));
+}
+async function ensureDuration(v) {
+  if (isFinite(v.duration) && v.duration > 0) return;
+  // some recorded WebM files report no length until you seek to the end
+  await seek(v, 1e7);
+  await seek(v, 0);
+}
+
+async function openVideo(file) {
+  cleanup();
+  const token = ++S.token;
+  busy(true);
+  const url = URL.createObjectURL(file); S.url = url;
+  video.muted = true; video.loop = false; video.playsInline = true; video.preload = "auto";
+  video.src = url;
+  try {
+    await whenReady(video);
+    if (token !== S.token) return;
+    await ensureDuration(video);
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const d = video.duration, list = [];
+    const times = isFinite(d) && d > 0 ? Array.from({ length: SAMPLES }, (_, i) => (i + 0.5) / SAMPLES * d) : [0];
+    let tw = 0, th = 0;
+    for (const t of times) { // sample frames spread through the clip; keep only small grey thumbnails
+      if (token !== S.token) return;
+      await seek(video, t);
+      const g = thumbOf(video, vw, vh);
+      list.push(g.data); tw = g.tw; th = g.th;
+    }
+    if (token !== S.token) return;
+    const a = analyse(list, tw, th, vw, vh, true);
+    S.kind = "video"; S.src = video; S.mirror = false; S.srcW = vw; S.srcH = vh;
+    S.crop = a.crop; S.lo = a.lo; S.hi = a.hi; S.black = a.black; S.settle = a.settle;
+    buildLUT();
+    await seek(video, 0);
+    if (token !== S.token) return;
+    busy(false); hideStart(); layout();
+    S.phase = "preroll"; S.prerollT0 = video.currentTime; S.preT = -1; S.preMean = 0;
+    video.play().catch(playBlocked);
+  } catch (e) {
+    if (token !== S.token) return;
+    cleanup(); busy(false); showStart(); toast(MSG.cantPlay, 12000);
+  }
+}
+
+async function openImage(file) {
+  cleanup();
+  const token = ++S.token;
+  busy(true);
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  try {
+    img.src = url;
+    if (img.decode) await img.decode();
+    else await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+    if (!img.naturalWidth) throw new Error("empty image");
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    if (token !== S.token) return;
+    busy(false); showStart(); toast(MSG.cantPhoto, 9000); return;
+  }
+  if (token !== S.token) { URL.revokeObjectURL(url); return; }
+  // keep a copy no bigger than 2048 px, then let the big original go
+  const sc = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+  const pc = document.createElement("canvas");
+  pc.width = Math.max(1, Math.round(img.naturalWidth * sc)); pc.height = Math.max(1, Math.round(img.naturalHeight * sc));
+  const px = pc.getContext("2d"); px.imageSmoothingQuality = "high"; px.drawImage(img, 0, 0, pc.width, pc.height);
+  URL.revokeObjectURL(url); img.removeAttribute("src");
+  const g = thumbOf(pc, pc.width, pc.height);
+  const a = analyse([g.data], g.tw, g.th, pc.width, pc.height, true);
+  S.kind = "image"; S.src = pc; S.mirror = false; S.srcW = pc.width; S.srcH = pc.height;
+  S.crop = a.crop; S.lo = a.lo; S.hi = a.hi; S.black = 0;
+  buildLUT();
+  busy(false); hideStart(); layout();
+  S.phase = "preroll";
+}
+
+async function openCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast(window.isSecureContext === false ? MSG.camHttps : MSG.camFail, 9000); return;
+  }
+  cleanup();
+  const token = ++S.token;
+  busy(true);
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    if (token !== S.token) return;
+    busy(false); showStart();
+    const n = e && e.name;
+    toast(n === "NotAllowedError" || n === "SecurityError" ? (window.isSecureContext === false ? MSG.camHttps : MSG.camBlocked)
+      : n === "NotFoundError" || n === "OverconstrainedError" ? MSG.camNone
+      : n === "NotReadableError" ? MSG.camBusy : MSG.camFail, 9000);
+    return;
+  }
+  if (token !== S.token) { stream.getTracks().forEach((t) => t.stop()); return; }
+  S.stream = stream;
+  video.srcObject = stream; video.muted = true; video.loop = false;
+  try { await video.play(); } catch (e) { /* frames may still arrive */ }
+  try { if (video.readyState < 2) await waitEvent(video, "loadeddata", 8000); } catch (e) { /* handled below */ }
+  if (token !== S.token) return;
+  if (!video.videoWidth) { cleanup(); busy(false); showStart(); toast(MSG.camFail, 7000); return; }
+  S.kind = "camera"; S.src = video; S.mirror = true; S.srcW = video.videoWidth; S.srcH = video.videoHeight;
+  S.crop = { x: 0, y: 0, w: S.srcW, h: S.srcH }; S.lo = 0; S.hi = 255; S.needRange = true; S.black = CAM_BLACK;
+  buildLUT();
+  busy(false); hideStart(); layout();
+  S.phase = "preroll"; S.camStart = now(); S.preMean = 0;
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const type = (file.type || "").toLowerCase(), name = (file.name || "").toLowerCase();
+  if (type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|ogv)$/.test(name)) openVideo(file);
+  else if (type.startsWith("image/") || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/.test(name)) openImage(file);
+  else toast(MSG.notMedia, 7000);
+}
+
+function playBlocked(e) {
+  if (e && e.name === "AbortError") return;
+  S.paused = true; updatePauseBtn(); toast(MSG.tapPlay);
+}
+
+/* ---------------- Controls ---------------- */
+function togglePause() {
+  if (!S.kind) return;
+  S.paused = !S.paused;
+  if (S.phase === "drawin") {
+    if (S.paused) S.pausedAt = now(); else S.drawStart += now() - S.pausedAt;
+  }
+  if (S.kind === "video" && (S.phase === "play" || S.phase === "preroll")) {
+    if (S.paused) S.src.pause(); else S.src.play().catch(playBlocked);
+  }
+  updatePauseBtn();
+}
+
+async function replay() {
+  if (!S.kind) return;
+  const token = S.token;
+  S.paused = false; updatePauseBtn();
+  if (S.kind === "video") {
+    const v = S.src;
+    S.phase = "busy"; v.pause(); v.loop = false;
+    await seek(v, 0); // wait for the seek to finish before sketching
+    if (token !== S.token) return;
+    S.phase = "preroll"; S.prerollT0 = v.currentTime; S.preT = -1; S.preMean = 0; paintBG();
+    v.play().catch(playBlocked);
+  } else {
+    S.phase = "preroll"; S.preMean = 0; paintBG();
+    if (S.kind === "camera") S.camStart = now() - 500;
+  }
+}
+
+function toggleMono() { set.mono = !set.mono; syncUI(); onSetting("mono"); }
+
+function toggleFull() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) {
+    (d.exitFullscreen || d.webkitExitFullscreen).call(d); return;
+  }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast(MSG.noFull, 7000); return; }
+  try { const p = req.call(el); if (p && p.catch) p.catch(() => toast(MSG.noFull, 7000)); }
+  catch (e) { toast(MSG.noFull, 7000); }
+}
+
+function download(blob, name) {
+  const a = document.createElement("a"), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 15000);
+}
+
+function savePNG() {
+  if (!S.kind) { toast(MSG.openFirst); return; }
+  view.toBlob((b) => { if (b) { download(b, "ascii-eyes.png"); toast("Saved ascii-eyes.png"); } else toast("Couldn't save the picture."); }, "image/png");
+}
+
+/* ---------------- Recording ---------------- */
+function pickMime() {
+  for (const m of MIMES) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) { /* ignore */ } }
+  return "";
+}
+async function toggleRecord() {
+  if (S.rec) { stopRecording(); return; }
+  if (!busyEl.hidden) { toast(MSG.wait); return; }
+  if (!S.kind) { toast(MSG.openFirst); return; }
+  if (!window.MediaRecorder || !view.captureStream) { toast(MSG.noRec, 9000); return; }
+  const mime = pickMime();
+  let stream, rec;
+  try {
+    stream = view.captureStream(FPS);
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12e6 } : { videoBitsPerSecond: 12e6 });
+  } catch (e) { if (stream) stream.getTracks().forEach((t) => t.stop()); toast(MSG.noRec, 9000); return; }
+  const r = { rec, stream, chunks: [], mime, auto: S.kind !== "camera", started: false, t0: 0, stopAt: 0 };
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  rec.onstop = () => finishRecording(r);
+  S.rec = r; updateRecBtn();
+  toast(r.auto ? "Recording. It stops by itself after one play." : "Recording. Tap Stop when you're done.");
+  closePanel();
+  await replay(); // record starts when the draw-in starts
+}
+function startRecorder() {
+  const r = S.rec;
+  try { r.rec.start(1000); r.started = true; r.t0 = now(); }
+  catch (e) { r.stream.getTracks().forEach((t) => t.stop()); S.rec = null; updateRecBtn(); toast(MSG.noRec, 9000); }
+}
+function stopRecording(interrupted) {
+  const r = S.rec; if (!r) return;
+  S.rec = null; updateRecBtn();
+  r.interrupted = !!interrupted;
+  if (r.started && r.rec.state !== "inactive") { r.t1 = now(); r.rec.stop(); }
+  else r.stream.getTracks().forEach((t) => t.stop());
+  if (S.kind === "video") S.src.loop = true;
+  layout(); // the size was locked while recording; catch up with any window change
+}
+function finishRecording(r) {
+  r.stream.getTracks().forEach((t) => t.stop());
+  const type = r.rec.mimeType || r.mime || "video/webm";
+  const ext = /mp4/i.test(type) ? "mp4" : "webm";
+  const blob = new Blob(r.chunks, { type: type.split(";")[0] });
+  const secs = ((r.t1 || now()) - r.t0) / 1000;
+  window.__ascii.lastRecording = { mime: type, bytes: blob.size, seconds: +secs.toFixed(2) };
+  if (!blob.size) { toast("The recording came out empty. Try again, or use your screen recorder."); return; }
+  download(blob, "ascii-eyes." + ext);
+  toast((r.interrupted ? "Recording stopped early because you opened something else. " : "") +
+    "Saved ascii-eyes." + ext + " (" + secs.toFixed(1) + " s)", r.interrupted ? 7000 : 4500);
+}
+
+/* ---------------- UI wiring ---------------- */
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>';
+const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+const ICON_REC = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="currentColor"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>';
+function updatePauseBtn() {
+  const b = $("b-pause"), p = S.paused;
+  b.innerHTML = (p ? ICON_PLAY : ICON_PAUSE) + "<span>" + (p ? "Play" : "Pause") + "</span>";
+  b.setAttribute("aria-label", p ? "Play" : "Pause");
+}
+function updateRecBtn() {
+  const b = $("b-rec"), on = !!S.rec;
+  b.innerHTML = (on ? ICON_STOP : ICON_REC) + "<span>" + (on ? "Stop" : "Record") + "</span>";
+  b.classList.toggle("rec", on);
+  b.setAttribute("aria-label", on ? "Stop recording" : "Record a video");
+  $("i-frame").disabled = on;
+}
+
+let toastT = 0;
+function toast(msg, ms) {
+  toastEl.textContent = msg; toastEl.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove("show"), ms || 4500);
+}
+
+let hideT = 0;
+function poke() {
+  document.body.classList.remove("idle");
+  clearTimeout(hideT);
+  hideT = setTimeout(() => { if (S.kind && panel.hidden) document.body.classList.add("idle"); }, HIDE_MS);
+}
+function hideNow() { closePanel(); if (S.kind) { clearTimeout(hideT); document.body.classList.add("idle"); } }
+function openPanel() { panel.hidden = false; $("b-set").setAttribute("aria-expanded", "true"); poke(); }
+function closePanel() { panel.hidden = true; $("b-set").setAttribute("aria-expanded", "false"); }
+
+const SLIDERS = {
+  cols: (v) => v + " columns",
+  gamma: (v) => (+v).toFixed(2),
+  sat: (v) => (+v).toFixed(2),
+  contrast: (v) => (+v).toFixed(2),
+  drawin: (v) => (+v === 0 ? "off" : (+v).toFixed(1) + " s")
+};
+function syncUI() {
+  for (const k of Object.keys(SLIDERS)) { $("i-" + k).value = set[k]; $("o-" + k).textContent = SLIDERS[k](set[k]); }
+  $("i-frame").value = set.frame; $("i-fill").checked = set.fill;
+  $("i-colour").setAttribute("aria-pressed", String(!set.mono));
+  $("i-mono").setAttribute("aria-pressed", String(set.mono));
+}
+function onSetting(k) {
+  if (k === "cols" || k === "frame" || k === "fill") layout();
+  else { buildLUT(); S.dirty = true; }
+  saveSettings();
+}
+for (const k of Object.keys(SLIDERS)) {
+  $("i-" + k).addEventListener("input", (e) => {
+    set[k] = k === "cols" ? Math.round(+e.target.value) : +e.target.value;
+    $("o-" + k).textContent = SLIDERS[k](set[k]);
+    onSetting(k);
+  });
+}
+$("i-frame").addEventListener("change", (e) => { set.frame = e.target.value in PRESETS ? e.target.value : "fit"; onSetting("frame"); });
+$("i-fill").addEventListener("change", (e) => { set.fill = e.target.checked; onSetting("fill"); });
+$("i-colour").addEventListener("click", () => { set.mono = false; syncUI(); onSetting("mono"); });
+$("i-mono").addEventListener("click", () => { set.mono = true; syncUI(); onSetting("mono"); });
+$("p-png").addEventListener("click", savePNG);
+$("p-reset").addEventListener("click", () => {
+  set = { ...DEFAULTS }; syncUI(); buildLUT(); layout();
+  try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+  toast("Settings reset.");
+});
+$("p-close").addEventListener("click", closePanel);
+
+const openPicker = () => fileIn.click();
+$("s-open").addEventListener("click", openPicker);
+$("s-cam").addEventListener("click", openCamera);
+$("b-open").addEventListener("click", openPicker);
+$("b-cam").addEventListener("click", openCamera);
+$("b-pause").addEventListener("click", togglePause);
+$("b-replay").addEventListener("click", replay);
+$("b-rec").addEventListener("click", toggleRecord);
+$("b-set").addEventListener("click", () => (panel.hidden ? openPanel() : closePanel()));
+$("b-full").addEventListener("click", toggleFull);
+for (const b of document.querySelectorAll("#bar button, #start button")) b.addEventListener("click", () => b.blur());
+fileIn.addEventListener("change", () => { const f = fileIn.files && fileIn.files[0]; fileIn.value = ""; handleFile(f); });
+
+video.addEventListener("ended", () => {
+  if (S.kind !== "video") return;
+  if (S.phase === "play") {
+    if (S.rec && S.rec.auto && S.rec.started) stopRecording(); // exactly one full play recorded
+    video.loop = true;
+    seek(video, 0).then(() => { if (S.kind === "video" && !S.paused && S.phase === "play") video.play().catch(playBlocked); });
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, tag = t && t.tagName;
+  if (tag === "SELECT" || tag === "TEXTAREA" || (tag === "INPUT" && t.type !== "range" && t.type !== "checkbox")) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === "h") { hideNow(); return; }
+  if (k === " " || k === "Spacebar") { e.preventDefault(); togglePause(); }
+  else if (k === "r") replay();
+  else if (k === "c") toggleMono();
+  else if (k === "f") toggleFull();
+  else if (k === "o") openPicker();
+  else if (k === "Escape") closePanel();
+  if (S.kind) poke();
+});
+for (const ev of ["pointermove", "pointerdown", "touchstart", "wheel"]) {
+  window.addEventListener(ev, () => { if (S.kind) poke(); }, { passive: true });
+}
+
+// drag and drop anywhere
+let dragDepth = 0;
+const hasFiles = (e) => !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0);
+window.addEventListener("dragenter", (e) => { e.preventDefault(); if (!hasFiles(e)) return; dragDepth++; dropEl.hidden = false; });
+window.addEventListener("dragover", (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; });
+window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropEl.hidden = true; });
+window.addEventListener("drop", (e) => {
+  e.preventDefault(); dragDepth = 0; dropEl.hidden = true;
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+let resizeT = 0;
+window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(layout, 120); });
+
+/* ---------------- For automated tests only (nothing here is shown on screen) ---------------- */
+window.__ascii = {
+  info: () => ({
+    kind: S.kind, phase: S.phase, paused: S.paused, recording: !!S.rec,
+    crop: S.crop && { ...S.crop }, range: [S.lo, S.hi], black: S.black,
+    grid: [L.cols, L.rows], out: [L.W, L.H], fontPx: L.fs, cellW: L.cw, lineH: L.lh,
+    progress: S.progress, time: S.kind === "video" ? S.src.currentTime : null,
+    duration: S.kind === "video" ? S.src.duration : null, ramp: RAMP_SORTED, settings: { ...set }
+  }),
+  stats: () => ({ ...S.stats, recent: S.stats.recent.slice() }),
+  resetStats: () => { S.stats = { last: 0, ema: 0, n: 0, max: 0, recent: [] }; },
+  drawin: () => {
+    if (!keys || !edges) return null;
+    const n = L.n, p = S.progress;
+    let shown = 0, eS = 0, eAll = 0, bS = 0, bAll = 0;
+    for (let i = 0; i < n; i++) { eAll += edges[i]; bAll += shade[i]; if (keys[i] < p) { shown++; eS += edges[i]; bS += shade[i]; } }
+    return { progress: p, shownFrac: shown / n, meanEdgeShown: shown ? eS / shown : 0, meanEdgeAll: eAll / n, meanShadeShown: shown ? bS / shown : 0, meanShadeAll: bAll / n };
+  },
+  lastRecording: null
+};
+
+syncUI(); updatePauseBtn(); updateRecBtn(); buildLUT(); layout();
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
