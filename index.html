@@ -150,15 +150,37 @@
     flex: 1; padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; font-size: 14px;
   }
   .panel-actions button:hover { background: rgba(255, 222, 190, .08); }
+  textarea {
+    width: 100%; margin-top: 7px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line2);
+    background: #0d1120; color: var(--fg); resize: vertical; min-height: 64px; font: 14px/1.35 var(--mono);
+  }
+  .seg button.love[aria-pressed="true"] { background: #ff7aa2; color: #2a0712; }
+
+  /* romantic mode */
+  .btn.love { border-color: rgba(255, 122, 162, .45); color: #ffb3c8; padding: 10px 18px; min-height: 42px; font-size: 14.5px; margin-top: 14px; }
+  .btn.love[aria-pressed="true"] { background: rgba(255, 122, 162, .16); border-color: #ff7aa2; color: #ffd2de; }
+  .btn.love:hover { background: rgba(255, 122, 162, .1); }
+  body.love #start pre { color: #ff8fb0; text-shadow: 0 0 22px rgba(255, 90, 140, .45); }
+  body.love #start pre.heart { animation: beat 1.15s infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 8% { transform: scale(1.07); } 18% { transform: scale(1); } 26% { transform: scale(1.045); } 40% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { body.love #start pre.heart { animation: none; } }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="view" aria-label="Your picture as text art"></canvas></div>
 <video id="vid" playsinline muted preload="auto"></video>
-<input id="file" type="file" accept="video/*,image/*" hidden>
+<input id="file" type="file" accept="video/*,image/*" multiple hidden>
 
 <main id="start">
-<pre aria-hidden="true">           .-~~~~~~~~~~~~~-.
+<pre class="heart" id="art-love" aria-hidden="true" hidden>   .:::::.     .:::::.
+ .:::::::::. .:::::::::.
+:::::::::::::::::::::::::
+':::::::::::::::::::::::'
+  ':::::::::::::::::::'
+     ':::::::::::::'
+        ':::::::'
+           ':'</pre>
+<pre id="art-eye" aria-hidden="true">           .-~~~~~~~~~~~~~-.
        .-~'     .-"""-.     '~-.
     .-'       .' .---. '.       '-.
   &lt;          |  ( (@) )  |          &gt;
@@ -166,16 +188,17 @@
        '~-.     '-...-'     .-~'
            '-~~~~~~~~~~~~~-'</pre>
   <h1>ASCII EYES</h1>
-  <p class="lead">Turn a close-up video or photo into living text art.</p>
+  <p class="lead" id="lead">Turn a close-up video or photo into living text art.</p>
   <div class="actions">
     <button class="btn primary" id="s-open" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
-      Choose video or photo</button>
+      Choose video or photos</button>
     <button class="btn" id="s-cam" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       Use camera</button>
   </div>
-  <p class="fine">or drop a file anywhere. Runs in your browser. Your file is never uploaded or saved.</p>
+  <button class="btn love" id="s-love" type="button" aria-pressed="false">&#9829; Romantic mode</button>
+  <p class="fine">Pick several photos for a slideshow, or drop files anywhere. Runs in your browser. Your files are never uploaded or saved.</p>
   <p class="foot">Free and open source · <a href="https://github.com/Md-Farmanul-Haque/eyes_animation_101" target="_blank" rel="noopener noreferrer">GitHub</a></p>
 </main>
 
@@ -191,6 +214,29 @@
 
 <section id="panel" aria-label="Settings" hidden>
   <h2>Settings <button id="p-close" type="button" aria-label="Close settings">×</button></h2>
+  <div class="row"><span class="top"><span>Mood</span></span>
+    <div class="seg" role="group" aria-label="Mood">
+      <button id="i-classic" type="button" aria-pressed="true">Classic</button>
+      <button id="i-love" class="love" type="button" aria-pressed="false">&#9829; Romantic</button>
+    </div></div>
+  <div id="love-opts" hidden>
+    <label class="row"><span class="top"><span>Shape</span></span>
+      <select id="i-shape">
+        <option value="heart">Heart</option>
+        <option value="rose">Rose</option>
+        <option value="circle">Circle</option>
+        <option value="none">No shape</option>
+      </select></label>
+    <label class="row"><span class="top"><span>Your message <small>one line per photo</small></span></span>
+      <textarea id="i-message" rows="3" maxlength="300" spellcheck="false" placeholder="you are my favourite view &#9829;"></textarea></label>
+    <label class="check"><span>Floating hearts</span><input id="i-hearts" type="checkbox"></label>
+  </div>
+  <label class="row"><span class="top"><span>Draw-in time <small>longer is slower, 0 = off</small></span><output id="o-drawin"></output></span>
+    <input id="i-drawin" type="range" min="0" max="20" step="0.5"></label>
+  <label class="row"><span class="top"><span>Video speed <small>lower is slower</small></span><output id="o-speed"></output></span>
+    <input id="i-speed" type="range" min="0.25" max="1" step="0.05"></label>
+  <label class="row"><span class="top"><span>Photo time <small>in a slideshow</small></span><output id="o-hold"></output></span>
+    <input id="i-hold" type="range" min="2" max="15" step="0.5"></label>
   <label class="row"><span class="top"><span>Detail</span><output id="o-cols"></output></span>
     <input id="i-cols" type="range" min="50" max="280" step="1"></label>
   <label class="row"><span class="top"><span>Gamma <small>lower is brighter</small></span><output id="o-gamma"></output></span>
@@ -199,8 +245,6 @@
     <input id="i-sat" type="range" min="0" max="2.6" step="0.05"></label>
   <label class="row"><span class="top"><span>Contrast</span><output id="o-contrast"></output></span>
     <input id="i-contrast" type="range" min="0.6" max="1.8" step="0.05"></label>
-  <label class="row"><span class="top"><span>Draw-in speed <small>0 = off</small></span><output id="o-drawin"></output></span>
-    <input id="i-drawin" type="range" min="0" max="8" step="0.5"></label>
   <label class="row"><span class="top"><span>Frame</span></span>
     <select id="i-frame">
       <option value="fit">Fit screen</option>
@@ -233,7 +277,7 @@
 const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 const FONT_STACK = '"SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace';
 const BG = "#060810";
-const TINT = [255, 222, 190];
+const MONO_TINT = [255, 222, 190];
 const LINE_H = 1.12, FIT = 0.96;
 const SAMPLES = 10, THUMB_W = 192, BAR_LEVEL = 14, MIN_KEEP = 0.2;
 const FADE_SKIP = 0.4, P_LO = 0.02, P_HI = 0.995, MIN_RANGE = 12;
@@ -245,7 +289,23 @@ const FPS = 30, DPR_MAX = 2.5, HIDE_MS = 3000, PHOTO_HOLD = 3, CAM_BLACK = 8;
 const PRESETS = { fit: null, reel: [1080, 1920], landscape: [1920, 1080], square: [1080, 1080] };
 const MIMES = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
 const SMALL_SCREEN = Math.min(window.innerWidth || 9999, (window.screen && screen.width) || 9999) < 700;
-const DEFAULTS = Object.freeze({ cols: SMALL_SCREEN ? 110 : 160, gamma: 0.78, sat: 1.45, contrast: 1, drawin: 3.5, frame: "fit", mono: false, fill: false });
+// Romantic mode: slow, graceful pacing, a shape that traces itself, a typed message, floating hearts.
+const LOVE_LINES = "you are my favourite view \u2665\nevery frame of you is art\nstill choosing you, every single day";
+const DEFAULTS = Object.freeze({
+  cols: SMALL_SCREEN ? 110 : 160, gamma: 0.78, sat: 1.45, contrast: 1, drawin: 3.5, frame: "fit", mono: false, fill: false,
+  theme: "classic", shape: "heart", speed: 1, hold: 4, hearts: true, message: LOVE_LINES
+});
+const MOODS = {
+  classic: { drawin: 3.5, speed: 1, hold: 4 },
+  love: { drawin: 9, speed: 0.5, hold: 7 }   // the sketch takes 9 s, video plays at half speed, each photo stays 7 s
+};
+const SHAPE_NAMES = ["heart", "rose", "circle", "none"];
+const OUTLINE_SHARE = 0.32;      // first 32% of the draw-in traces the outline, then the picture blooms inside it
+const OUT_S = { classic: 1.2, love: 2.8 }; // seconds to dissolve between slideshow items
+const TYPE_CPS = 11;             // message typing speed (letters per second)
+const MAX_QUEUE = 24, MSG_MAX = 60;
+const LOVE_TINT = [255, 186, 204];
+const HEART_CH = "\u2665\uFE0E";  // text-style heart, not the emoji
 const STORE_KEY = "ascii-eyes-settings-v1";
 
 const MSG = {
@@ -316,8 +376,13 @@ function loadSettings() {
   s.gamma = clamp(+s.gamma || DEFAULTS.gamma, 0.4, 1.6);
   s.sat = clamp(isFinite(+s.sat) ? +s.sat : DEFAULTS.sat, 0, 2.6);
   s.contrast = clamp(+s.contrast || 1, 0.6, 1.8);
-  s.drawin = clamp(isFinite(+s.drawin) ? +s.drawin : DEFAULTS.drawin, 0, 8);
+  s.drawin = clamp(isFinite(+s.drawin) ? +s.drawin : DEFAULTS.drawin, 0, 20);
   if (!(s.frame in PRESETS)) s.frame = "fit";
+  if (!(s.theme in MOODS)) s.theme = "classic";
+  if (SHAPE_NAMES.indexOf(s.shape) < 0) s.shape = "heart";
+  s.speed = clamp(+s.speed || 1, 0.25, 1);
+  s.hold = clamp(+s.hold || DEFAULTS.hold, 2, 15);
+  s.message = String(s.message).slice(0, 300);
   return s;
 }
 let saveT = 0;
@@ -335,9 +400,11 @@ const S = {
   drawStart: 0, pausedAt: 0, progress: 1, frozen: null, needRefreeze: false,
   camStart: 0, prerollT0: 0, lastT: -1, lastDraw: 0, lastPx: null,
   rec: null,
+  queue: [], qi: 0, nextAt: 0, outStart: 0, msgStart: 0, fails: 0,
   stats: { last: 0, ema: 0, n: 0, max: 0, recent: [] }
 };
-const L = { W: 0, H: 0, cols: 0, rows: 0, n: 0, fs: 0, font: "", cw: 0, lh: 0, tw: 0, th: 0, ox: 0, oy: 0, reg: null };
+const love = () => set.theme === "love";
+const L = { W: 0, H: 0, cols: 0, rows: 0, n: 0, fs: 0, font: "", cw: 0, lh: 0, tw: 0, th: 0, ox: 0, oy: 0, reg: null, band: 0, msgY: 0 };
 let shade = null, idxArr = null, codes = null, keys = null, edges = null, colorImg = null;
 const LUT = new Float32Array(256);
 
@@ -448,8 +515,11 @@ function layout() {
     else { const nh = r.w / a; r.y += (r.h - nh) / 2; r.h = nh; }
   }
   const cols = set.cols;
+  // romantic mode keeps a band at the bottom for the typed message
+  const band = love() && msgLines().length ? Math.round(H * (H > W ? 0.11 : 0.14)) : 0;
+  const AH = H - band;
   const rows = Math.max(1, Math.round(cols * (r.h / r.w) * (CHAR_K / LINE_H)));
-  let fs = Math.min(FIT * W / (cols * CHAR_K), FIT * H / (rows * LINE_H));
+  let fs = Math.min(FIT * W / (cols * CHAR_K), FIT * AH / (rows * LINE_H));
   tctx.font = fontAt(fs.toFixed(2));
   let cw = tctx.measureText("M".repeat(20)).width / 20;
   if (cols * cw > FIT * W) {
@@ -461,7 +531,7 @@ function layout() {
   L.cols = cols; L.rows = rows; L.n = cols * rows; L.reg = r;
   L.fs = fs; L.font = fontAt(fs.toFixed(2)); L.cw = cw; L.lh = fs * LINE_H;
   L.tw = Math.ceil(cols * cw); L.th = Math.ceil(rows * L.lh);
-  L.ox = Math.round((W - L.tw) / 2); L.oy = Math.round((H - L.th) / 2);
+  L.ox = Math.round((W - L.tw) / 2); L.oy = Math.round((AH - L.th) / 2); L.band = band;
   fitCanvas(mid, cols * 3, rows * 3);
   fitCanvas(small, cols, rows);
   fitCanvas(colc, cols, rows);
@@ -472,6 +542,15 @@ function layout() {
     keys = new Float32Array(n); edges = new Float32Array(n);
     colorImg = cctx.createImageData(cols, rows);
     if (S.phase === "drawin") S.needRefreeze = true;
+  }
+  buildShape();
+  // with a shape and a message, centre the two together and put the message right under the shape
+  L.msgY = H - band * 0.55;
+  if (band && SH.n) {
+    const top = L.oy + SH.r0 * L.lh, shapeH = (SH.r1 + 1 - SH.r0) * L.lh;
+    const want = Math.max(H * 0.02, (H - shapeH - band) / 2);
+    L.oy = Math.round(L.oy + want - top);
+    L.msgY = Math.min(H - band * 0.55, want + shapeH + band * 0.5);
   }
   S.dirty = true; S.lastT = -1;
   if (resized) paintBG(); // (a same-size re-layout keeps the current picture: no black flash)
@@ -491,7 +570,7 @@ function grab() {
 
 // shade, character and colour for every cell. Returns the mean grey (0-255).
 function cells(px) {
-  const n = L.n, out = colorImg.data, sat = set.sat, mono = set.mono;
+  const n = L.n, out = colorImg.data, sat = set.sat, mono = set.mono, TINT = love() ? LOVE_TINT : MONO_TINT;
   let sum = 0;
   for (let i = 0, p = 0; i < n; i++, p += 4) {
     const r = px[p], g = px[p + 1], b = px[p + 2];
@@ -532,24 +611,201 @@ function computeKeys() {
     }
   }
   let kmin = Infinity, kmax = -Infinity;
+  const lv = love(), mx = (cols - 1) / 2 * L.cw, my = (rows - 1) / 2 * L.lh, maxR = Math.hypot(mx, my) || 1;
   for (let i = 0; i < n; i++) {
     const e = maxE > 0 ? edges[i] / maxE : 0; edges[i] = e;
-    const k = 0.45 * (1 - e) + 0.35 * (1 - s[i]) + 0.20 * Math.random();
+    let k;
+    if (lv) { // romantic: blooms out from the middle, still edges first
+      const rad = Math.hypot((i % cols) * L.cw - mx, ((i / cols) | 0) * L.lh - my) / maxR;
+      k = 0.32 * (1 - e) + 0.22 * (1 - s[i]) + 0.30 * rad + 0.16 * Math.random();
+    } else k = 0.45 * (1 - e) + 0.35 * (1 - s[i]) + 0.20 * Math.random();
     keys[i] = k; if (k < kmin) kmin = k; if (k > kmax) kmax = k;
   }
   const span = kmax - kmin;
   for (let i = 0; i < n; i++) keys[i] = span > 1e-9 ? (keys[i] - kmin) / span * KEY_MAX : 0;
 }
 
-// progress = null -> everything shown. Otherwise the draw-in front.
-function drawText(progress) {
-  const n = L.n, cols = L.cols, rows = L.rows;
-  if (progress === null) { for (let i = 0; i < n; i++) codes[i] = RCODES[idxArr[i]]; }
+/* ---------------- Romantic shapes: heart, rose, circle ---------------- */
+// Each shape is made of strokes in unit space (y up). A stroke is traced from key k0 to k1
+// during the first part of the draw-in. "fill" is the outline of the area the picture shows in.
+function shapeDef(name) {
+  const TAU = Math.PI * 2;
+  const sample = (f, a, b, n) => { const p = []; for (let i = 0; i <= n; i++) p.push(f(a + (b - a) * i / n)); return p; };
+  if (name === "heart") {
+    const f = (t) => [16 * Math.pow(Math.sin(t), 3) / 17, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17];
+    const col = [255, 74, 128];
+    return { fill: sample(f, 0, TAU, 480), beat: true, strokes: [ // both halves at once, from the top dip to the tip
+      { pts: sample(f, 0, Math.PI, 240), k0: 0, k1: 1, ch: HEART_CH, col },
+      { pts: sample(f, 0, -Math.PI, 240), k0: 0, k1: 1, ch: HEART_CH, col }] };
+  }
+  if (name === "circle") {
+    const f = (t) => [Math.sin(t), Math.cos(t)], col = [255, 208, 150];
+    return { fill: sample(f, 0, TAU, 360), strokes: [
+      { pts: sample(f, 0, Math.PI, 180), k0: 0, k1: 1, ch: "*", col },
+      { pts: sample(f, 0, -Math.PI, 180), k0: 0, k1: 1, ch: "*", col }] };
+  }
+  // rose: a scalloped bloom (five petals) on a curved stem with two leaves
+  const cy = 0.55, top = Math.PI / 2, red = [236, 52, 92], green = [104, 200, 124];
+  const r = (a) => 0.78 + 0.22 * Math.pow(Math.abs(Math.cos(2.5 * (a - top))), 0.6);
+  const f = (a) => [r(a) * Math.cos(a), cy + r(a) * Math.sin(a)];
+  const by = cy - r(-top);
+  const stemX = (y) => 0.09 * Math.sin((by - y) * 2.4);
+  const leaf = (y, dx, dy) => {
+    const bx = stemX(y), len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len, w = 0.17;
+    const side = (sg) => (s) => [bx + dx * s + sg * nx * w * Math.sin(Math.PI * s), y + dy * s + sg * ny * w * Math.sin(Math.PI * s)];
+    return sample(side(1), 0, 1, 40).concat(sample(side(-1), 1, 0, 40));
+  };
+  const sepal = (sx) => sample((s) => [sx * 0.34 * s, by - 0.18 * s + 0.07 * Math.sin(Math.PI * s)], 0, 1, 24);
+  return { fill: sample(f, 0, TAU, 400), strokes: [
+    { pts: sample(f, top, top - Math.PI, 200), k0: 0, k1: 0.5, ch: "dir", col: red },
+    { pts: sample(f, top, top + Math.PI, 200), k0: 0, k1: 0.5, ch: "dir", col: red },
+    { pts: sepal(1), k0: 0.5, k1: 0.56, ch: "dir", col: green },
+    { pts: sepal(-1), k0: 0.5, k1: 0.56, ch: "dir", col: green },
+    { pts: sample((y) => [stemX(y), y], by, -1.45, 100), k0: 0.52, k1: 0.78, ch: "dir", col: green },
+    { pts: leaf(-0.62, 0.55, 0.2), k0: 0.74, k1: 0.9, ch: "dir", col: green },
+    { pts: leaf(-1.02, -0.5, 0.18), k0: 0.86, k1: 1, ch: "dir", col: green }] };
+}
+function dirChar(dx, dy) { // a line character that follows the stroke's direction (y down)
+  let a = Math.atan2(dy, dx) * 180 / Math.PI; if (a < 0) a += 180;
+  return a < 22.5 || a >= 157.5 ? "-" : a < 67.5 ? "\\" : a < 112.5 ? "|" : "/";
+}
+const SH = { n: 0, idx: null, key: null, ch: [], col: [], mask: null, beat: false, r0: 0, r1: 0 };
+const shapeCv = document.createElement("canvas"), shapeCtx = shapeCv.getContext("2d", { willReadFrequently: true });
+function buildShape() {
+  SH.n = 0; SH.mask = null;
+  if (!love() || set.shape === "none" || !L.n) return;
+  const d = shapeDef(set.shape), cols = L.cols, rows = L.rows;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const s of d.strokes) for (const p of s.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const gw = cols * L.cw, gh = rows * L.lh, sc = Math.min(gw * 0.94 / (x1 - x0), gh * 0.94 / (y1 - y0));
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const cx = (u) => (gw / 2 + (u - mx) * sc) / L.cw, cy = (v) => (gh / 2 - (v - my) * sc) / L.lh; // unit -> cell units
+  // the inside: fill the outline on a canvas with one pixel per cell
+  fitCanvas(shapeCv, cols, rows);
+  shapeCtx.setTransform(1, 0, 0, 1, 0, 0); shapeCtx.clearRect(0, 0, cols, rows);
+  shapeCtx.fillStyle = "#fff"; shapeCtx.beginPath();
+  d.fill.forEach((p, i) => (i ? shapeCtx.lineTo(cx(p[0]), cy(p[1])) : shapeCtx.moveTo(cx(p[0]), cy(p[1]))));
+  shapeCtx.closePath(); shapeCtx.fill();
+  const a = shapeCtx.getImageData(0, 0, cols, rows).data, mask = new Uint8Array(L.n);
+  for (let i = 0; i < L.n; i++) mask[i] = a[i * 4 + 3] > 110 ? 1 : 0;
+  // the outline: every cell a stroke passes through, in drawing order
+  const seen = new Uint8Array(L.n), idx = [], key = [], ch = [], col = [];
+  for (const s of d.strokes) {
+    const P = s.pts.map((p) => [cx(p[0]), cy(p[1])]), seg = [0];
+    for (let i = 1; i < P.length; i++) seg.push(seg[i - 1] + Math.hypot((P[i][0] - P[i - 1][0]) * L.cw, (P[i][1] - P[i - 1][1]) * L.lh));
+    const total = seg[seg.length - 1] || 1;
+    for (let i = 1; i < P.length; i++) {
+      const ax = P[i - 1][0], ay = P[i - 1][1], bx = P[i][0], by = P[i][1];
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 3));
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps, c = Math.floor(ax + (bx - ax) * t), rr = Math.floor(ay + (by - ay) * t);
+        if (c < 0 || rr < 0 || c >= cols || rr >= rows) continue;
+        const k = rr * cols + c; if (seen[k]) continue; seen[k] = 1;
+        idx.push(k); key.push(s.k0 + (s.k1 - s.k0) * (seg[i - 1] + (seg[i] - seg[i - 1]) * t) / total);
+        ch.push(s.ch === "dir" ? dirChar((bx - ax) * L.cw, (by - ay) * L.lh) : s.ch); col.push(s.col);
+      }
+    }
+  }
+  SH.n = idx.length; SH.idx = Int32Array.from(idx); SH.key = Float32Array.from(key);
+  SH.ch = ch; SH.col = col; SH.mask = mask; SH.beat = !!d.beat;
+  SH.r0 = rows; SH.r1 = 0;
+  for (const k of idx) { const rr = (k / cols) | 0; if (rr < SH.r0) SH.r0 = rr; if (rr > SH.r1) SH.r1 = rr; }
+}
+function heartbeat(t) { // lub-dub, about 52 beats a minute
+  const ph = (t % 1.15) / 1.15, g = (c) => Math.exp(-Math.pow((ph - c) / 0.045, 2));
+  return Math.min(1, g(0.06) + 0.6 * g(0.24));
+}
+
+/* ---------------- Floating hearts and the typed message ---------------- */
+const HEARTS = [];
+let heartLast = 0, heartAcc = 0;
+function addHeart(y) {
+  const base = Math.max(10, L.fs || 12, Math.min(L.W, L.H) * 0.016);
+  HEARTS.push({ x: Math.random() * L.W, y, v: L.H * (0.03 + Math.random() * 0.035), s: base * (1.4 + Math.random() * 1.9),
+    ph: Math.random() * 6.283, a: 0.14 + Math.random() * 0.24 });
+}
+function drawHearts(alpha) {
+  const t = now(), dt = heartLast ? Math.min(0.1, (t - heartLast) / 1000) : 0;
+  if (!heartLast && !HEARTS.length) for (let i = 0; i < 10; i++) addHeart(L.H * (0.15 + Math.random() * 0.9));
+  heartLast = t;
+  heartAcc = Math.min(1.5, heartAcc + dt * 0.9); // about one new heart a second
+  while (heartAcc >= 1 && HEARTS.length < 34) { heartAcc -= 1; addHeart(L.H + 40); }
+  vctx.textAlign = "center"; vctx.textBaseline = "middle";
+  for (let i = HEARTS.length - 1; i >= 0; i--) {
+    const h = HEARTS[i]; h.y -= h.v * dt;
+    if (h.y < -h.s * 2) { HEARTS.splice(i, 1); continue; }
+    const op = h.a * alpha * Math.min(1, clamp(h.y / L.H, 0, 1) * 2.4);
+    if (op < 0.01) continue;
+    vctx.font = "bold " + h.s.toFixed(1) + "px " + FONT_STACK;
+    vctx.fillStyle = "rgba(255,112,150," + op.toFixed(3) + ")";
+    vctx.fillText(HEART_CH, h.x + Math.sin(t / 1000 * 0.7 + h.ph) * h.s * 0.6, h.y);
+  }
+  vctx.textAlign = "left";
+}
+function msgLines() {
+  return String(set.message || "").split(/\r?\n/).map((s) => Array.from(s.trim()).slice(0, MSG_MAX).join("")).filter(Boolean);
+}
+function drawMessage(alpha) {
+  if (!L.band) return;
+  const lines = msgLines(); if (!lines.length) return;
+  const line = lines[S.qi % lines.length], chars = Array.from(line);
+  let shown = 0;
+  if (S.phase === "play") shown = Math.min(chars.length, Math.floor((now() - S.msgStart) / 1000 * TYPE_CPS));
+  else if (S.phase === "out") shown = chars.length;
+  if (shown <= 0) return;
+  let fs = L.band * 0.36;
+  vctx.font = fontAt(fs.toFixed(1));
+  const full = vctx.measureText(line).width;
+  if (full > L.W * 0.9) { fs *= L.W * 0.9 / full; vctx.font = fontAt(fs.toFixed(1)); }
+  const x0 = (L.W - vctx.measureText(line).width) / 2, y = L.msgY, part = chars.slice(0, shown).join("");
+  vctx.save();
+  vctx.globalAlpha = alpha; vctx.textAlign = "left"; vctx.textBaseline = "middle";
+  vctx.shadowColor = "rgba(255, 90, 140, 0.6)"; vctx.shadowBlur = fs * 0.7;
+  vctx.fillStyle = "#ffe3ea";
+  vctx.fillText(part, x0, y);
+  const since = now() - S.msgStart;
+  if (S.phase === "play" && (shown < chars.length || (((since / 530) | 0) % 2 === 0 && since < (chars.length / TYPE_CPS + 2.5) * 1000))) {
+    vctx.shadowBlur = 0; vctx.fillStyle = "rgba(255,170,195,0.85)"; // the typing cursor
+    vctx.fillRect(x0 + vctx.measureText(part).width + fs * 0.08, y - fs * 0.45, Math.max(2, fs * 0.09), fs * 0.9);
+  }
+  vctx.restore();
+}
+
+// progress = null -> everything shown. Otherwise the draw-in front. fade = overall opacity (dissolve).
+function drawText(progress, fade) {
+  const n = L.n, cols = L.cols, rows = L.rows, lv = love(), mask = SH.mask, t = now() / 1000;
+  const alpha = fade === undefined ? 1 : fade;
+  // with a shape, the outline traces itself first, then the picture blooms inside it
+  let pO = 1, pP = progress;
+  if (progress !== null && SH.n) {
+    pO = clamp(progress / OUTLINE_SHARE, 0, 1);
+    pP = clamp((progress - OUTLINE_SHARE * 0.7) / (1 - OUTLINE_SHARE * 0.7), 0, 1);
+  }
+  if (pP === null) { for (let i = 0; i < n; i++) codes[i] = RCODES[idxArr[i]]; }
   else {
-    const edge = progress + FRONT;
+    const edge = pP > 0 ? pP + FRONT : 0;
     for (let i = 0; i < n; i++) {
       const k = keys[i];
-      codes[i] = k < progress ? RCODES[idxArr[i]] : k < edge ? RCODES[FLICK0 + ((Math.random() * FLICKN) | 0)] : 32;
+      codes[i] = k < pP ? RCODES[idxArr[i]] : k < edge ? RCODES[FLICK0 + ((Math.random() * FLICKN) | 0)] : 32;
+    }
+  }
+  if (mask) for (let i = 0; i < n; i++) if (!mask[i]) codes[i] = 32;
+  if (lv && progress === null) { // a slow shimmer keeps a still photo alive
+    const m = Math.max(1, (n * 0.003) | 0);
+    for (let j = 0; j < m; j++) { const i = (Math.random() * n) | 0; if (codes[i] !== 32) codes[i] = RCODES[clamp(idxArr[i] + (Math.random() < 0.5 ? -2 : 2), 1, N1)]; }
+  }
+  if (SH.n) { // outline colours: pen tip while tracing, then a heartbeat and a sparkle running along it
+    const out = colorImg.data, b = SH.beat ? heartbeat(t) : 0.5 + 0.5 * Math.sin(t * 1.4);
+    const base = SH.beat ? 0.62 + 0.38 * b : 0.8 + 0.2 * b, spark = (t * 0.085) % 1;
+    for (let k = 0; k < SH.n; k++) {
+      const i = SH.idx[k], kk = SH.key[k]; codes[i] = 32;
+      if (kk > pO) continue;
+      let w = 0;
+      if (pO < 1) { if (kk > pO - 0.035) w = 1; }
+      else { const d = Math.abs(kk - spark), dd = Math.min(d, 1 - d); if (dd < 0.02) w = 1 - dd / 0.02; }
+      const c = SH.col[k], p = i * 4;
+      out[p] = c[0] * base + (255 - c[0] * base) * w; out[p + 1] = c[1] * base + (240 - c[1] * base) * w;
+      out[p + 2] = c[2] * base + (245 - c[2] * base) * w; out[p + 3] = 255;
     }
   }
   tctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -560,13 +816,26 @@ function drawText(progress) {
   for (let r = 0; r < rows; r++) { // one fillText per row, never per character
     tctx.fillText(String.fromCharCode.apply(null, codes.subarray(r * cols, r * cols + cols)), 0, (r + 0.5) * L.lh);
   }
+  if (SH.n) { // outline glyphs go one per cell, centred, since a heart may not be the same width as a letter
+    tctx.textAlign = "center";
+    for (let k = 0; k < SH.n; k++) {
+      if (SH.key[k] > pO) continue;
+      const i = SH.idx[k];
+      tctx.fillText(SH.ch[k], (i % cols + 0.5) * L.cw, (((i / cols) | 0) + 0.5) * L.lh);
+    }
+    tctx.textAlign = "left";
+  }
   cctx.putImageData(colorImg, 0, 0);
   tctx.globalCompositeOperation = "source-in"; // tint every glyph in one step
   tctx.imageSmoothingEnabled = false;
   tctx.drawImage(colc, 0, 0, cols, rows, 0, 0, cols * L.cw, rows * L.lh);
   tctx.globalCompositeOperation = "source-over";
   vctx.fillStyle = BG; vctx.fillRect(0, 0, L.W, L.H);
+  if (lv && set.hearts) drawHearts(alpha);
+  vctx.globalAlpha = alpha * (lv && progress === null && S.kind === "image" ? 0.94 + 0.06 * Math.sin(t * 1.1) : 1); // gentle breathing
   vctx.drawImage(txt, L.ox, L.oy);
+  vctx.globalAlpha = 1;
+  if (lv) drawMessage(alpha);
 }
 
 function stat(t0) {
@@ -623,6 +892,7 @@ function beginDrawin(px, t0) {
   computeKeys();
   S.drawStart = now(); S.pausedAt = 0; S.progress = 0; S.dirty = false; S.needRefreeze = false;
   if (S.rec && !S.rec.started) startRecorder();
+  if (S.kind === "video") { S.src.defaultPlaybackRate = set.speed; S.src.playbackRate = set.speed; }
   if (set.drawin > 0) { S.phase = "drawin"; drawText(0); }
   else { S.progress = 1; drawText(null); startPlay(); }
   stat(t0);
@@ -645,20 +915,46 @@ function drawinFrame() {
 }
 
 function startPlay() {
-  S.phase = "play"; S.dirty = true; S.lastT = -1;
+  S.phase = "play"; S.dirty = true; S.lastT = -1; S.msgStart = now();
+  const multi = S.queue.length > 1;
   if (S.kind === "video") {
     const v = S.src;
-    v.loop = !(S.rec && S.rec.auto);
+    v.loop = !(S.rec && S.rec.auto) && !multi; // in a slideshow the clip plays once, then the next item
+    v.defaultPlaybackRate = set.speed; v.playbackRate = set.speed;
     if (!S.paused) v.play().catch(playBlocked);
   }
-  if (S.kind === "image" && S.rec && S.rec.auto) S.rec.stopAt = now() + PHOTO_HOLD * 1000;
+  if (S.kind === "image") {
+    if (multi) S.nextAt = now() + set.hold * 1000;
+    else if (S.rec && S.rec.auto) S.rec.stopAt = now() + (love() ? set.hold : PHOTO_HOLD) * 1000;
+  }
+}
+
+// Slideshow: un-sketch the current item, then open the next one.
+function beginOut() {
+  if (S.kind === "video") S.src.pause();
+  S.phase = "out"; S.outStart = now(); S.pausedAt = now();
+}
+function outFrame() {
+  const t0 = now(), D = OUT_S[set.theme] * 1000;
+  const x = clamp(((S.paused ? S.pausedAt : t0) - S.outStart) / D, 0, 1);
+  if (x >= 1) { finishOut(); return; }
+  drawText(1 - x * x * (3 - 2 * x), 1 - x * x);
+  stat(t0);
+}
+function finishOut() {
+  const last = S.qi >= S.queue.length - 1;
+  if (S.rec && S.rec.auto && S.rec.started && last) stopRecording(); // the whole slideshow, once
+  S.qi = (S.qi + 1) % S.queue.length;
+  paintBG();
+  openItem(S.qi, true);
 }
 
 function playFrame() {
   const t0 = now();
   if (S.kind === "image") {
     if (S.rec && S.rec.stopAt && t0 >= S.rec.stopAt) stopRecording();
-    if (!S.dirty && !S.rec) return;
+    if (S.nextAt && !S.paused && t0 >= S.nextAt) { S.nextAt = 0; beginOut(); return; }
+    if (!S.dirty && !S.rec && !love()) return;
     if (S.dirty) { cells(grab()); S.dirty = false; }
     drawText(null); return stat(t0);
   }
@@ -673,7 +969,7 @@ function playFrame() {
   const v = S.src;
   if (v.readyState < 2) return;
   const t = v.currentTime;
-  if (t === S.lastT && !S.dirty) return;
+  if (t === S.lastT && !S.dirty) { if (love()) { drawText(null); stat(t0); } return; } // hearts and heartbeat keep moving
   S.lastT = t; S.dirty = false;
   cells(grab()); drawText(null); stat(t0);
 }
@@ -685,13 +981,17 @@ function tick(ts) {
   S.lastDraw = ts;
   if (S.phase === "preroll") preroll();
   else if (S.phase === "drawin") drawinFrame();
+  else if (S.phase === "out") outFrame();
   else playFrame();
 }
 
 /* ---------------- Loading ---------------- */
-function cleanup() {
+// keep = moving to the next slideshow item: the queue and any recording carry on
+function cleanup(keep) {
   S.token++;
-  if (S.rec) stopRecording(true);
+  if (S.rec && !keep) stopRecording(true);
+  S.nextAt = 0;
+  if (!keep) { S.queue = []; S.qi = 0; HEARTS.length = 0; heartLast = 0; }
   if (S.stream) { S.stream.getTracks().forEach((t) => t.stop()); S.stream = null; }
   try { video.pause(); } catch (e) { /* ignore */ }
   video.removeAttribute("src"); video.srcObject = null;
@@ -746,12 +1046,13 @@ async function ensureDuration(v) {
   await seek(v, 0);
 }
 
-async function openVideo(file) {
-  cleanup();
+async function openVideo(file, quiet) {
+  cleanup(true);
   const token = ++S.token;
-  busy(true);
+  if (!quiet) busy(true);
   const url = URL.createObjectURL(file); S.url = url;
   video.muted = true; video.loop = false; video.playsInline = true; video.preload = "auto";
+  video.defaultPlaybackRate = set.speed;
   video.src = url;
   try {
     await whenReady(video);
@@ -776,17 +1077,18 @@ async function openVideo(file) {
     if (token !== S.token) return;
     busy(false); hideStart(); layout();
     S.phase = "preroll"; S.prerollT0 = video.currentTime; S.preT = -1; S.preMean = 0;
+    video.playbackRate = set.speed;
     video.play().catch(playBlocked);
   } catch (e) {
     if (token !== S.token) return;
-    cleanup(); busy(false); showStart(); toast(MSG.cantPlay, 12000);
+    busy(false); failItem(MSG.cantPlay, 12000);
   }
 }
 
-async function openImage(file) {
-  cleanup();
+async function openImage(file, quiet) {
+  cleanup(true);
   const token = ++S.token;
-  busy(true);
+  if (!quiet) busy(true);
   const url = URL.createObjectURL(file);
   const img = new Image();
   try {
@@ -797,7 +1099,7 @@ async function openImage(file) {
   } catch (e) {
     URL.revokeObjectURL(url);
     if (token !== S.token) return;
-    busy(false); showStart(); toast(MSG.cantPhoto, 9000); return;
+    busy(false); failItem(MSG.cantPhoto, 9000); return;
   }
   if (token !== S.token) { URL.revokeObjectURL(url); return; }
   // keep a copy no bigger than 2048 px, then let the big original go
@@ -848,12 +1150,37 @@ async function openCamera() {
   S.phase = "preroll"; S.camStart = now(); S.preMean = 0;
 }
 
-function handleFile(file) {
-  if (!file) return;
+function mediaKind(file) {
   const type = (file.type || "").toLowerCase(), name = (file.name || "").toLowerCase();
-  if (type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|ogv)$/.test(name)) openVideo(file);
-  else if (type.startsWith("image/") || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/.test(name)) openImage(file);
-  else toast(MSG.notMedia, 7000);
+  if (type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|ogv)$/.test(name)) return "video";
+  if (type.startsWith("image/") || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/.test(name)) return "image";
+  return null;
+}
+// One file plays on its own. Several files become a slideshow: each one sketches in, stays, then dissolves.
+function handleFiles(list) {
+  const all = Array.from(list || []).filter(Boolean);
+  const files = all.filter(mediaKind).slice(0, MAX_QUEUE);
+  if (!files.length) { if (all.length) toast(MSG.notMedia, 7000); return; }
+  cleanup();
+  S.queue = files; S.qi = 0;
+  if (files.length > 1) {
+    toast(files.length + " files: each one sketches in, then the next." +
+      (all.filter(mediaKind).length > MAX_QUEUE ? " Only the first " + MAX_QUEUE + " are used." : ""), 5000);
+  }
+  openItem(0, false);
+}
+function openItem(i, quiet) {
+  const f = S.queue[i]; if (!f) return;
+  if (mediaKind(f) === "video") openVideo(f, quiet); else openImage(f, quiet);
+}
+function failItem(msg, ms) {
+  if (S.queue.length > 1) { // skip a file this browser can't open, keep the slideshow going
+    S.queue.splice(S.qi, 1);
+    if (S.qi >= S.queue.length) { S.qi = 0; if (S.rec && S.rec.auto && S.rec.started) stopRecording(); }
+    toast("Skipped one file. " + msg, 8000);
+    openItem(S.qi, true); return;
+  }
+  cleanup(); showStart(); toast(msg, ms);
 }
 
 function playBlocked(e) {
@@ -865,8 +1192,12 @@ function playBlocked(e) {
 function togglePause() {
   if (!S.kind) return;
   S.paused = !S.paused;
-  if (S.phase === "drawin") {
-    if (S.paused) S.pausedAt = now(); else S.drawStart += now() - S.pausedAt;
+  if (S.phase === "drawin" || S.phase === "out" || (S.phase === "play" && S.nextAt)) {
+    if (S.paused) S.pausedAt = now();
+    else {
+      const d = now() - S.pausedAt;
+      if (S.phase === "drawin") S.drawStart += d; else if (S.phase === "out") S.outStart += d; else S.nextAt += d;
+    }
   }
   if (S.kind === "video" && (S.phase === "play" || S.phase === "preroll")) {
     if (S.paused) S.src.pause(); else S.src.play().catch(playBlocked);
@@ -875,6 +1206,9 @@ function togglePause() {
 }
 
 async function replay() {
+  if (S.queue.length > 1) { // a slideshow starts again from the first item
+    S.paused = false; updatePauseBtn(); S.qi = 0; paintBG(); openItem(0, true); return;
+  }
   if (!S.kind) return;
   const token = S.token;
   S.paused = false; updatePauseBtn();
@@ -924,7 +1258,7 @@ function pickMime() {
 async function toggleRecord() {
   if (S.rec) { stopRecording(); return; }
   if (!busyEl.hidden) { toast(MSG.wait); return; }
-  if (!S.kind) { toast(MSG.openFirst); return; }
+  if (!S.kind && !S.queue.length) { toast(MSG.openFirst); return; }
   if (!window.MediaRecorder || !view.captureStream) { toast(MSG.noRec, 9000); return; }
   const mime = pickMime();
   let stream, rec;
@@ -936,7 +1270,8 @@ async function toggleRecord() {
   rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   rec.onstop = () => finishRecording(r);
   S.rec = r; updateRecBtn();
-  toast(r.auto ? "Recording. It stops by itself after one play." : "Recording. Tap Stop when you're done.");
+  toast(!r.auto ? "Recording. Tap Stop when you're done." : S.queue.length > 1
+    ? "Recording the whole slideshow. It stops by itself after the last one." : "Recording. It stops by itself after one play.");
   closePanel();
   await replay(); // record starts when the draw-in starts
 }
@@ -951,7 +1286,7 @@ function stopRecording(interrupted) {
   r.interrupted = !!interrupted;
   if (r.started && r.rec.state !== "inactive") { r.t1 = now(); r.rec.stop(); }
   else r.stream.getTracks().forEach((t) => t.stop());
-  if (S.kind === "video") S.src.loop = true;
+  if (S.kind === "video" && S.queue.length <= 1) S.src.loop = true;
   layout(); // the size was locked while recording; catch up with any window change
 }
 function finishRecording(r) {
@@ -1006,18 +1341,43 @@ const SLIDERS = {
   gamma: (v) => (+v).toFixed(2),
   sat: (v) => (+v).toFixed(2),
   contrast: (v) => (+v).toFixed(2),
-  drawin: (v) => (+v === 0 ? "off" : (+v).toFixed(1) + " s")
+  drawin: (v) => (+v === 0 ? "off" : (+v).toFixed(1) + " s"),
+  speed: (v) => (+v === 1 ? "normal" : (+v).toFixed(2) + "×"),
+  hold: (v) => (+v).toFixed(1) + " s"
+};
+const LEAD = {
+  classic: "Turn a close-up video or photo into living text art.",
+  love: "Turn your favourite photos of them into a slow, glowing love note made of text."
 };
 function syncUI() {
   for (const k of Object.keys(SLIDERS)) { $("i-" + k).value = set[k]; $("o-" + k).textContent = SLIDERS[k](set[k]); }
   $("i-frame").value = set.frame; $("i-fill").checked = set.fill;
   $("i-colour").setAttribute("aria-pressed", String(!set.mono));
   $("i-mono").setAttribute("aria-pressed", String(set.mono));
+  const lv = love();
+  $("i-classic").setAttribute("aria-pressed", String(!lv));
+  $("i-love").setAttribute("aria-pressed", String(lv));
+  $("s-love").setAttribute("aria-pressed", String(lv));
+  $("s-love").innerHTML = lv ? "&#9829; Romantic mode is on" : "&#9829; Romantic mode";
+  $("love-opts").hidden = !lv;
+  $("i-shape").value = set.shape; $("i-hearts").checked = set.hearts;
+  if (document.activeElement !== $("i-message")) $("i-message").value = set.message;
+  $("art-love").hidden = !lv; $("art-eye").hidden = lv; $("lead").textContent = LEAD[set.theme];
+  document.body.classList.toggle("love", lv);
 }
 function onSetting(k) {
-  if (k === "cols" || k === "frame" || k === "fill") layout();
+  if (k === "cols" || k === "frame" || k === "fill" || k === "shape" || k === "message") layout();
+  else if (k === "speed") { if (S.kind === "video") { S.src.defaultPlaybackRate = set.speed; S.src.playbackRate = set.speed; } }
   else { buildLUT(); S.dirty = true; }
   saveSettings();
+}
+function setMood(m) {
+  if (!(m in MOODS) || (m === set.theme)) return;
+  set.theme = m; Object.assign(set, MOODS[m]);
+  HEARTS.length = 0; heartLast = 0;
+  syncUI(); buildLUT(); onSetting("speed"); layout(); saveSettings();
+  if (S.kind && !S.rec) replay(); // show the new mood from the start
+  toast(m === "love" ? "Romantic mode: slow sketch inside a " + (set.shape === "none" ? "soft glow" : set.shape) + ", with your message." : "Classic mode.");
 }
 for (const k of Object.keys(SLIDERS)) {
   $("i-" + k).addEventListener("input", (e) => {
@@ -1030,9 +1390,18 @@ $("i-frame").addEventListener("change", (e) => { set.frame = e.target.value in P
 $("i-fill").addEventListener("change", (e) => { set.fill = e.target.checked; onSetting("fill"); });
 $("i-colour").addEventListener("click", () => { set.mono = false; syncUI(); onSetting("mono"); });
 $("i-mono").addEventListener("click", () => { set.mono = true; syncUI(); onSetting("mono"); });
+$("i-classic").addEventListener("click", () => setMood("classic"));
+$("i-love").addEventListener("click", () => setMood("love"));
+$("s-love").addEventListener("click", () => setMood(love() ? "classic" : "love"));
+$("i-shape").addEventListener("change", (e) => {
+  set.shape = SHAPE_NAMES.indexOf(e.target.value) >= 0 ? e.target.value : "heart"; onSetting("shape");
+  if (S.kind && !S.rec) replay(); // trace the new shape from the start
+});
+$("i-hearts").addEventListener("change", (e) => { set.hearts = e.target.checked; HEARTS.length = 0; heartLast = 0; onSetting("hearts"); });
+$("i-message").addEventListener("input", (e) => { set.message = e.target.value.slice(0, 300); S.msgStart = now() - 1e6; onSetting("message"); });
 $("p-png").addEventListener("click", savePNG);
 $("p-reset").addEventListener("click", () => {
-  set = { ...DEFAULTS }; syncUI(); buildLUT(); layout();
+  set = { ...DEFAULTS }; HEARTS.length = 0; heartLast = 0; syncUI(); buildLUT(); onSetting("speed"); layout();
   try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
   toast("Settings reset.");
 });
@@ -1049,11 +1418,12 @@ $("b-rec").addEventListener("click", toggleRecord);
 $("b-set").addEventListener("click", () => (panel.hidden ? openPanel() : closePanel()));
 $("b-full").addEventListener("click", toggleFull);
 for (const b of document.querySelectorAll("#bar button, #start button")) b.addEventListener("click", () => b.blur());
-fileIn.addEventListener("change", () => { const f = fileIn.files && fileIn.files[0]; fileIn.value = ""; handleFile(f); });
+fileIn.addEventListener("change", () => { const fs = Array.from(fileIn.files || []); fileIn.value = ""; handleFiles(fs); });
 
 video.addEventListener("ended", () => {
   if (S.kind !== "video") return;
   if (S.phase === "play") {
+    if (S.queue.length > 1) { beginOut(); return; } // slideshow: on to the next item
     if (S.rec && S.rec.auto && S.rec.started) stopRecording(); // exactly one full play recorded
     video.loop = true;
     seek(video, 0).then(() => { if (S.kind === "video" && !S.paused && S.phase === "play") video.play().catch(playBlocked); });
@@ -1086,8 +1456,8 @@ window.addEventListener("dragover", (e) => { e.preventDefault(); if (e.dataTrans
 window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropEl.hidden = true; });
 window.addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; dropEl.hidden = true;
-  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (f) handleFile(f);
+  const fs = e.dataTransfer && e.dataTransfer.files;
+  if (fs && fs.length) handleFiles(fs);
 });
 
 let resizeT = 0;
@@ -1100,7 +1470,9 @@ window.__ascii = {
     crop: S.crop && { ...S.crop }, range: [S.lo, S.hi], black: S.black,
     grid: [L.cols, L.rows], out: [L.W, L.H], fontPx: L.fs, cellW: L.cw, lineH: L.lh,
     progress: S.progress, time: S.kind === "video" ? S.src.currentTime : null,
-    duration: S.kind === "video" ? S.src.duration : null, ramp: RAMP_SORTED, settings: { ...set }
+    duration: S.kind === "video" ? S.src.duration : null, ramp: RAMP_SORTED, settings: { ...set },
+    rate: S.kind === "video" ? S.src.playbackRate : null, queue: S.queue.length, item: S.qi,
+    outline: SH.n, inside: SH.mask ? SH.mask.reduce((a, b) => a + b, 0) : null, band: L.band, msgY: L.msgY, hearts: HEARTS.length
   }),
   stats: () => ({ ...S.stats, recent: S.stats.recent.slice() }),
   resetStats: () => { S.stats = { last: 0, ema: 0, n: 0, max: 0, recent: [] }; },
@@ -1114,6 +1486,10 @@ window.__ascii = {
   lastRecording: null
 };
 
+// a link ending in ?love opens straight into romantic mode (handy to bookmark)
+if (/(^|[?&#])love\b/.test(location.search.slice(1) + "&" + location.hash.slice(1)) && !love()) {
+  set.theme = "love"; Object.assign(set, MOODS.love); saveSettings();
+}
 syncUI(); updatePauseBtn(); updateRecBtn(); buildLUT(); layout();
 requestAnimationFrame(tick);
 })();

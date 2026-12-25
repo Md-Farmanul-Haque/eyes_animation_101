@@ -15,7 +15,8 @@ There are two versions:
 | | Web (`index.html`) | Desktop (`ascii_eyes.py`) |
 |---|---|---|
 | Where | any browser, GitHub Pages | your laptop, full screen |
-| Input | video, photo, camera | video, photo, webcam |
+| Input | video, photos (one or a slideshow), camera | video, photo, webcam |
+| Romantic mode | heart, rose or circle outline, typed message, floating hearts | no |
 | Save | Record (video), Save picture (PNG) | `--export` to an MP4 |
 
 ---
@@ -23,7 +24,8 @@ There are two versions:
 ## 1. Use it in the browser
 
 1. Open the link above (or open `index.html` on your computer).
-2. Tap **Choose video or photo**, or drop a file anywhere on the page, or tap **Use camera**.
+2. Tap **Choose video or photos**, or drop files anywhere on the page, or tap **Use camera**.
+   Pick several photos (or videos) at once and they play as a slideshow: each one sketches in, stays, then dissolves into the next.
 3. Watch it sketch in. That's it.
 
 The controls sit at the bottom. They hide after 3 seconds, so your screen stays clean. Move the mouse or tap to bring them back.
@@ -34,7 +36,7 @@ The controls sit at the bottom. They hide after 3 seconds, so your screen stays 
 | Camera | use the front camera (mirrored) |
 | Pause / Play | stop and start |
 | Replay | sketch it in again from the start |
-| Record | saves a video: the sketch-in plus one full play, then it stops and downloads by itself. A photo records the sketch-in plus 3 seconds. With the camera, tap Stop when you're done. |
+| Record | saves a video: the sketch-in plus one full play, then it stops and downloads by itself. A photo records the sketch-in plus 3 seconds (Romantic mode: plus the photo time). Several files record the whole slideshow once. With the camera, tap Stop when you're done. |
 | Settings | the sliders below |
 | Full screen | fill the whole screen |
 
@@ -46,16 +48,35 @@ The controls sit at the bottom. They hide after 3 seconds, so your screen stays 
 | Gamma | lower is brighter | 0.78 |
 | Saturation | how strong the colours are | 1.45 |
 | Contrast | how punchy it looks | 1.0 |
-| Draw-in speed | seconds for the sketch-in (0 = off) | 3.5 |
+| Mood | Classic, or ♥ Romantic (see below) | Classic |
+| Draw-in time | seconds for the sketch-in, up to 20. Longer is slower (0 = off) | 3.5 (Romantic: 9) |
+| Video speed | slow motion for videos, 0.25× to normal | normal (Romantic: 0.5×) |
+| Photo time | how long each photo stays in a slideshow | 4 s (Romantic: 7 s) |
 | Frame | Fit screen, Reel 9:16 (1080×1920), Landscape 16:9 (1920×1080), Square (1080×1080) | Fit screen |
 | Colour / Mono | real colours, or one warm colour | Colour |
 | Fill frame | crops the picture so it fills the frame (use this for reels) | off |
 | Save picture | saves a PNG of what you see | |
 | Reset settings | back to the defaults | |
 
-Your settings are remembered on your device (only the settings, never your video).
+Your settings are remembered on your device (only the settings and your message, never your photos or videos).
 
 **Keys:** Space pause · R replay · C colour/mono · F full screen · O open · H hide controls
+
+### ♥ Romantic mode
+
+Made to surprise someone you love. Turn it on with the **♥ Romantic mode** button on the start screen,
+in Settings → Mood, or open the link with `?love` at the end:
+https://md-farmanul-haque.github.io/eyes_animation_101/?love
+
+- **Slow and graceful:** the sketch takes 9 seconds, videos play at half speed, and a still photo gently breathes and shimmers.
+- **A shape that draws itself:** a **heart** (traced from the top in both halves at once, then it beats), a **rose**
+  (petals, stem and leaves), or a **circle**. The picture blooms out from the middle inside the shape. A sparkle runs along the outline.
+- **Your message** types itself out underneath. Write one line per photo, and each photo in a slideshow gets the next line.
+- **Floating hearts** drift up slowly in the background (you can turn them off).
+- **Record** saves the whole thing: one photo, one video, or the whole slideshow, then downloads it by itself.
+
+Tips: close-up photos where the face fills the frame work best inside a heart. For a reel, set Frame to Reel 9:16
+and turn on Fill frame, then tap Record. Add the song in Instagram.
 
 ---
 
@@ -248,6 +269,7 @@ pip install -r tests/requirements-test.txt
 python tests/make_test_clip.py     # makes test clips in tests/media (git ignores it)
 python tests/test_desktop.py       # desktop + repo checks
 python tests/test_web.py           # browser checks (headless Edge or Chrome)
+python tests/test_love.py          # romantic mode checks (heart/rose/circle, message, slideshow, slow speed)
 ```
 
 Screenshots and reports go to `tests/out` (also ignored by git).
